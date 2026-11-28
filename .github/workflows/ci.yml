@@ -773,6 +773,7 @@ jobs:
         # One failing row (its reach, or the write guard) must not stop the step before the join
         # prints every other row's result: the test and floor exit codes are kept in two variables
         # and checked on the last line. Lockstep-pinned by src/lib/ci-grep-gate.fixture.test.ts.
+        # the floor equals the census test count; a plan that adds a surface row raises it in the same commit (zero margin, C-10)
         if: github.event.inputs.ring-census == 'true'
         shell: bash
         run: |
@@ -780,7 +781,7 @@ jobs:
           set +e
           PLAYWRIGHT_JSON_OUTPUT_FILE=playwright-results-ring-census.json npx playwright test --project=journeys --no-deps --output=test-results/ring-census e2e/ring-census.spec.ts
           pw=$?
-          node scripts/gate-c-executed-floor.mjs playwright-results-ring-census.json --spec e2e/ring-census.spec.ts --project journeys --floor 1
+          node scripts/gate-c-executed-floor.mjs playwright-results-ring-census.json --spec e2e/ring-census.spec.ts --project journeys --floor 116
           fl=$?
           set -e
           node scripts/ring-census.mjs --join --results test-results/ring-census/results

@@ -263,7 +263,10 @@ function listTree(root = ROOT) {
   return extractRows(files, buttonVariants);
 }
 
-function listLines({ rows }, { withRows = false } = {}) {
+// DECISION Phase 89.6-45 (dynamic-leftovers): dynamic rows are listed by file and unmatched stops by surface OVER guessing a match by a fuzzy label — a wrong match marks a row present that the walk never measured. Changing this is a decision, not a cleanup.
+const dynamicLines = ({ dynamic }) => [...dynamic.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([file, count]) => `dynamic: ${file} ${count}`);
+
+function listLines({ rows, dynamic }, { withRows = false } = {}) {
   const all = [...rows.values()];
   const count = (kind) => all.filter((row) => row.kind === kind && !row.dynamic).length;
   const lines = [
@@ -273,6 +276,7 @@ function listLines({ rows }, { withRows = false } = {}) {
     `dynamic rows: ${all.filter((row) => row.dynamic).length}`,
     `total rows: ${all.filter((row) => !row.dynamic).length}`,
   ];
+  lines.push(...dynamicLines({ dynamic }));
   if (withRows) for (const row of all) lines.push(`row: ${row.id}`);
   return lines;
 }
@@ -310,6 +314,7 @@ export function joinResults(list, rawSurfaces) {
   const unmatched = new Map(); // line -> count
   const unreached = [];
   const walkLines = [];
+  const g2Skipped = [];
   const stopLines = new Map(); // "surface|label|rule" -> { cells, sample }
   let stopsMeasured = 0;
   let msTotal = 0;
@@ -358,7 +363,8 @@ export function joinResults(list, rawSurfaces) {
         }
 
         for (const rowId of credited) present.add(rowId);
-        if (credited.length === 0) {
+        // Unmatched: no row of any kind was a candidate (an ambiguous stop is listed as ambiguous).
+        if (credited.length === 0 && !ambiguous.some((entry) => entry.stop === name)) {
           const line = `unmatched: ${id} ${stop.tag ?? '?'} ${label || '(no label)'} ${[...ownClasses].slice(0, 4).join(' ')}`.trimEnd();
           unmatched.set(line, (unmatched.get(line) ?? 0) + 1);
         }
@@ -366,6 +372,12 @@ export function joinResults(list, rawSurfaces) {
         // (5) red lines: one per failed rule per credited row id, or the unmatched id.
         const ids = credited.length > 0 ? credited : [`${id}|${label || '(no label)'}`];
         for (const failure of stop.failures ?? []) {
+          // Rule 10's G2 covers standalone text controls only: an icon-only control (a kebab, a
+          // close X) and a link inside a sentence are named and not held to it.
+          if (failure.rule === 'G2' && (stop.textInk === false || stop.inProse === true)) {
+            g2Skipped.push(`g2-skipped: ${name} ${stop.textInk === false ? 'icon-only' : 'in-prose'}`);
+            continue;
+          }
           for (const rowId of ids) red.set(`${rowId} ${failure.rule} ${cell.cell}`, { id: rowId, rule: failure.rule, cell: cell.cell });
           const key = `${id}|${stop.tag}|${label}|${failure.rule}`;
           const entry = stopLines.get(key) ?? { surface: id, tag: stop.tag, label, rule: failure.rule, cells: [], sample: stop, first: name };
@@ -383,6 +395,7 @@ export function joinResults(list, rawSurfaces) {
   lines.push(...walkLines);
   for (const entry of red.values()) lines.push(`red: ${entry.id} ${entry.rule} ${entry.cell}`);
   for (const entry of stopLines.values()) lines.push(`stop: ${entry.first} ${entry.rule} in ${[...new Set(entry.cells)].length} cells | ${entry.tag} "${entry.label}" | ${numbersOf(entry.sample)}`);
+  lines.push(...g2Skipped);
   lines.push(...unreached);
   for (const [line, count] of unmatched) lines.push(count > 1 ? `${line} (x${count})` : line);
   const seenAmbiguous = new Set();
@@ -394,6 +407,7 @@ export function joinResults(list, rawSurfaces) {
     lines.push(`ambiguous: ${entry.stop} ${entry.ids.join(' ; ')}`);
   }
   for (const rowId of missing) lines.push(`missing: ${rowId}`);
+  lines.push(...dynamicLines(list));
   return { lines, present, missing, red: [...red.values()], ambiguous, staticRows };
 }
 
@@ -453,7 +467,7 @@ function selfTest() {
   check('the variant map', variants, { base: 'btn', variants: { primary: 'btn-primary', danger: 'btn-danger', ghost: null }, defaultVariant: 'primary' });
 
   const list = extractRows(FIXTURE_FILES, variants);
-  check('the list', listLines(list), ['ring rows: 2', 'button rows: 1', 'checkbox rows: 1', 'dynamic rows: 1', 'total rows: 4']);
+  check('the list', listLines(list), ['ring rows: 2', 'button rows: 1', 'checkbox rows: 1', 'dynamic rows: 1', 'total rows: 4', 'dynamic: src/app/a.js 1']);
   check(
     'the row ids',
     [...list.rows.keys()],
@@ -492,6 +506,80 @@ function selfTest() {
     joinResults(list, [{ id: 'R99', unreached: 'no reach' }]).lines.filter((line) => line.startsWith('unreached:')),
     ['unreached: R99 no reach'],
   );
+  // ---- Task 2: dynamic rows by file, ambiguity, narrowing, the second mask, G2 for standalone text only ----
+  const linesOf = (lines, prefix) => lines.filter((line) => line.startsWith(prefix));
+  const file = (path, text) => ({ path, text });
+
+  const twoDynamic = extractRows([file('src/app/dyn.js', 'export const D = () => (<div><Button>{a}</Button><Button aria-label={b}>x</Button></div>);')], variants);
+  check('two dynamic Buttons: listed by file', linesOf(listLines(twoDynamic), 'dynamic:'), ['dynamic: src/app/dyn.js 2']);
+  const dynamicRing = extractRows([file('src/app/ringdyn.js', 'export const c = `px-2 focus-visible:focus-ring ${extra}`;')], variants);
+  check('a ring literal with a substitution: a dynamic row, never in M', listLines(dynamicRing), ['ring rows: 0', 'button rows: 0', 'checkbox rows: 0', 'dynamic rows: 1', 'total rows: 0', 'dynamic: src/app/ringdyn.js 1']);
+  check('the join lists dynamic rows by file too', linesOf(joinResults(dynamicRing, []).lines, 'dynamic:'), ['dynamic: src/app/ringdyn.js 1']);
+
+  // (v) the same ring literal in two files: ambiguous, neither credited.
+  const twins = extractRows([file('src/app/one.js', "const a = 'rounded-sm focus-visible:focus-ring';"), file('src/app/two.js', "const b = 'focus-visible:focus-ring rounded-sm';")], variants);
+  const twinJoin = joinResults(twins, surfaceOf([stop(1, { tag: 'a', classes: ['rounded-sm', 'focus-visible:focus-ring'], text: 'x' })]));
+  check('(v) identical ring keys in two files: none credited', twinJoin.lines[0], 'rows present: 0 of 2');
+  check(
+    '(v) identical ring keys in two files: one ambiguous line with both ids',
+    linesOf(twinJoin.lines, 'ambiguous:'),
+    ['ambiguous: R17#1@320x568-dark-200 src/app/one.js|ring|focus-visible:focus-ring rounded-sm ; src/app/two.js|ring|focus-visible:focus-ring rounded-sm'],
+  );
+  // (vii) a bare literal and a longer one that contains it: only the longer one is credited.
+  const nested = extractRows([file('src/app/bare.js', "const a = 'focus-visible:focus-ring';"), file('src/app/long.js', "const b = 'underline focus-visible:focus-ring';")], variants);
+  const nestedJoin = joinResults(nested, surfaceOf([stop(1, { tag: 'a', classes: ['underline', 'focus-visible:focus-ring'], text: 'x' })]));
+  check('(vii) a strict subset key is dropped', [nestedJoin.lines[0], [...nestedJoin.present]], ['rows present: 1 of 2', ['src/app/long.js|ring|focus-visible:focus-ring underline']]);
+  // (i) two files with a static Cancel Button and one Cancel stop.
+  const cancels = extractRows([file('src/app/c1.js', 'export const A = () => <Button>Cancel</Button>;'), file('src/app/c2.js', 'export const B = () => <Button>Cancel</Button>;')], variants);
+  const cancelStops = surfaceOf([stop(1, { classes: ['btn', 'btn-primary'], text: 'Cancel' })]);
+  const cancelJoin = joinResults(cancels, cancelStops);
+  check('(i) two Cancel rows, one Cancel stop', [cancelJoin.lines[0], linesOf(cancelJoin.lines, 'ambiguous:').length], ['rows present: 0 of 2', 1]);
+  // (vi) a Button stop credits its Button row and the Button ring row: two kinds, no ambiguity.
+  const saveFiles = [file('src/components/ui/Button.tsx', FIXTURE_BUTTON), file('src/app/save.js', 'export const S = () => <Button>Save</Button>;')];
+  const saveJoin = joinResults(extractRows(saveFiles, variants), surfaceOf([stop(1, { classes: ['btn', 'btn-primary', 'focus:outline-hidden', 'focus-visible:focus-ring'], text: 'Save' })]));
+  check('(vi) a Button stop credits one row per kind', [saveJoin.lines[0], linesOf(saveJoin.lines, 'ambiguous:')], ['rows present: 2 of 2', []]);
+  // (viii) a ghost Button narrows by no variant token; a primary one of the same label needs btn-primary.
+  const ghostFiles = [file('src/app/g.js', 'export const G = () => <Button variant="ghost">More</Button>;'), file('src/app/p.js', 'export const P = () => <Button>More</Button>;')];
+  const ghostJoin = joinResults(extractRows(ghostFiles, variants), surfaceOf([stop(1, { classes: ['btn', 'bg-transparent'], text: 'More' })]));
+  check('(viii) a ghost Button row is matched with no btn- token', [...ghostJoin.present], ['src/app/g.js|button|More']);
+
+  // Rule (6): raw, unmasked stops come out masked on every line and in every id.
+  const raw = surfaceOf([
+    stop(1, { tag: 'select', ariaLabel: 'Role for a@b.co', id: 'a@b.co', name: '+1 202 555 0123', classes: ['x'], failures: [{ rule: 'cut', message: 'm' }] }),
+    stop(2, { tag: 'a', text: '+1 202 555 0123', id: '+1 202 555 0123', name: 'a@b.co', classes: ['y'], failures: [{ rule: 'G1-radius', message: 'm' }] }),
+    stop(3, { classes: ['btn', 'btn-primary'], text: 'Cancel', ariaLabel: '', id: 'a@b.co' }),
+  ]);
+  const rawJoin = joinResults(cancels, raw);
+  const leaked = rawJoin.lines.filter((line) => line.includes('a@b.co') || /202\D*555\D*0123/.test(line));
+  check('rule (6): nothing unmasked on any line', leaked, []);
+  check(
+    'rule (6): the masked forms',
+    [...linesOf(rawJoin.lines, 'unmatched:'), ...linesOf(rawJoin.lines, 'red:')],
+    [
+      'unmatched: R17 select Role for [masked] x',
+      'unmatched: R17 a [masked] y',
+      'red: R17|Role for [masked] cut 320x568-dark-200',
+      'red: R17|[masked] G1-radius 320x568-dark-200',
+    ],
+  );
+  check('rule (6): the ids the close check reads', rawJoin.red.map((entry) => entry.id), ['R17|Role for [masked]', 'R17|[masked]']);
+
+  // G2 covers standalone text controls only.
+  const g2 = [{ rule: 'G2', message: 'm' }];
+  const g2Join = joinResults(
+    list,
+    surfaceOf([
+      stop(1, { ariaLabel: 'More actions', classes: ['p-1'], textInk: false, inProse: false, failures: g2 }),
+      stop(2, { tag: 'a', text: 'terms', classes: ['underline'], textInk: true, inProse: true, failures: g2 }),
+      stop(3, { text: 'Remove', classes: ['text-sm'], textInk: true, inProse: false, textControl: true, failures: g2 }),
+    ]),
+  );
+  check(
+    'G2: icon-only and in-prose stops are skipped, a standalone text stop is red',
+    [...linesOf(g2Join.lines, 'g2-skipped:'), ...linesOf(g2Join.lines, 'red:')],
+    ['g2-skipped: R17#1@320x568-dark-200 icon-only', 'g2-skipped: R17#2@320x568-dark-200 in-prose', 'red: R17|Remove G2 320x568-dark-200'],
+  );
+
   check('the mask: an address', mask('Role for a@b.co'), 'Role for [masked]');
   check('the mask: a spaced number', mask('+1 202 555 0123'), '[masked]');
   check('the mask: short numbers stay', mask('320x568-dark-200 radius 13.21'), '320x568-dark-200 radius 13.21');

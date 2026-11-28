@@ -1864,17 +1864,26 @@ describe('Phase 89.6-45 — the ring census runs only on its dispatch input, in 
     expect(stepKey(step, 'shell')).toBe('bash');
     expect(stepKey(step, 'if'), 'the census step must run only on the ring-census dispatch input').toBe(RING_CENSUS_IF);
 
-    expect(runLines(step), 'the census step must hold exactly nine run lines: the test and floor exit codes are kept, the join runs, and the last line fails the step on either').toEqual([
+    // AMENDED Phase 89.6-45 (Task 2): the floor is the census test count, not 1 (see the floor check below).
+    const run = runLines(step);
+    const FLOOR_LINE = new RegExp(`^node scripts/gate-c-executed-floor\\.mjs playwright-results-ring-census\\.json --spec ${RING_CENSUS_SPEC.replace(/\./g, '\\.')} --project journeys --floor (\\d+)$`);
+    expect(run.map((line) => (FLOOR_LINE.test(line) ? '<the floor line>' : line)), 'the census step must hold exactly nine run lines: the test and floor exit codes are kept, the join runs, and the last line fails the step on either').toEqual([
       'set -euo pipefail',
       'set +e',
       `PLAYWRIGHT_JSON_OUTPUT_FILE=playwright-results-ring-census.json npx playwright test --project=journeys --no-deps --output=test-results/ring-census ${RING_CENSUS_SPEC}`,
       'pw=$?',
-      `node scripts/gate-c-executed-floor.mjs playwright-results-ring-census.json --spec ${RING_CENSUS_SPEC} --project journeys --floor 1`,
+      '<the floor line>',
       'fl=$?',
       'set -e',
       'node scripts/ring-census.mjs --join --results test-results/ring-census/results',
       'test "$pw" -eq 0 && test "$fl" -eq 0',
     ]);
+    // The floor equals the census test count (one test per surface row and census-only state, zero
+    // margin, C-10): a plan that adds a surface row raises it in the same commit. A floor of 1
+    // would pass a run that silently skipped or never collected every row but one.
+    const floor = Number(run[4]?.match(FLOOR_LINE)?.[1]);
+    expect(floor, 'the census floor must be the census test count (one per surface row), far above 1: a floor of 1 passes a run that collected a single row').toBeGreaterThan(1);
+    expect(step.lines.some((l) => isYamlComment(l) && l.includes('the floor equals the census test count')), 'the census step must say, in a comment, that its floor equals the census test count').toBe(true);
 
     const body = step.lines.filter((l) => !isYamlComment(l)).join('\n');
     expect(body, 'the census step must not swallow a failure with ||').not.toContain('||');

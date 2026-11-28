@@ -58,8 +58,8 @@ const cellsOf = (theme: 'dark' | 'light'): SweepCell[] => {
   return [...mine.filter((cell) => cell.mode === '200'), ...mine.filter((cell) => cell.mode !== '200')];
 };
 
-// Task 1 (the tracer) walks one surface end to end; Task 2 drops this filter.
-const ROWS: readonly SurfaceRow[] = ALL_ROWS.filter((row) => row.id === 'R17');
+// Every surface row, each state its own row (a row id is unique among all rows, so it names the results file).
+const ROWS: readonly SurfaceRow[] = ALL_ROWS;
 
 const firstLine = (error: unknown): string => String(error instanceof Error ? error.message : error).split('\n')[0];
 
@@ -85,6 +85,12 @@ interface StopRead {
   text?: string;
   ringHostClasses?: string[];
   checkbox?: boolean;
+  /** A standalone text control (see the text-control marker in readFocus): held to G2. */
+  textControl?: boolean;
+  /** The control draws words of its own (not only an icon, not only visually hidden text). */
+  textInk?: boolean;
+  /** The control sits inside a sentence: its parent has words of its own. */
+  inProse?: boolean;
 }
 
 interface StopRecord extends Omit<StopRead, 'state' | 'checkbox'> {
@@ -147,6 +153,32 @@ async function readFocus(scope: Locator, walk: string, n: number): Promise<StopR
       }
       (host ?? el).setAttribute('data-ring-census-stop', `${args.walk}-${args.n}`);
       const input = el instanceof HTMLInputElement ? el : null;
+
+      // DECISION Phase 89.6-45 (text-control): a stop with no fill, no border, visible text ink and no sentence text around it is a text control held to G2 OVER a typed list of text controls (and OVER holding icon-only buttons and in-prose links to G2, which rule 10 does not cover) — rule 10 names standalone text controls by look, and a census over every control cannot carry a hand list. Changing this is a decision, not a cleanup.
+      const painted = host ?? el;
+      const style = getComputedStyle(painted);
+      const transparent = (colour: string): boolean => colour === 'transparent' || /^rgba\([^)]*,\s*0(\.0+)?\s*\)$/.test(colour) || /\/\s*0(\.0+)?%?\s*\)$/.test(colour);
+      const noFill = transparent(style.backgroundColor) && style.backgroundImage === 'none';
+      const noBorder = [style.borderTopWidth, style.borderRightWidth, style.borderBottomWidth, style.borderLeftWidth].every((width) => (Number.parseFloat(width) || 0) === 0);
+      const roleName = el.getAttribute('role') ?? '';
+      const pressable = el.tagName === 'A' || el.tagName === 'BUTTON' || roleName === 'button' || roleName === 'link' || roleName === 'tab';
+      // Visible text ink: a text node with words that is not inside a visually hidden (clipped 1px) box.
+      const hiddenBox = (node: Element | null): boolean => {
+        for (let up = node; up && up !== el.parentElement; up = up.parentElement) {
+          const cs = getComputedStyle(up);
+          if (cs.display === 'none' || cs.visibility !== 'visible') return true;
+          const box = up.getBoundingClientRect();
+          if (up !== el && (cs.overflowX !== 'visible' || cs.overflowY !== 'visible' || cs.position === 'absolute') && (box.width <= 1 || box.height <= 1)) return true;
+        }
+        return false;
+      };
+      let textInk = false;
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node && !textInk; node = walker.nextNode()) {
+        if ((node.textContent ?? '').trim() !== '' && !hiddenBox(node.parentElement)) textInk = true;
+      }
+      // Inline in prose: the parent element has words of its own beside the control.
+      const inProse = Array.from(el.parentElement?.childNodes ?? []).some((node) => node.nodeType === Node.TEXT_NODE && (node.textContent ?? '').trim() !== '');
       // The words on the control, never an input's value.
       const text = el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement ? '' : (el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
       return {
@@ -161,6 +193,9 @@ async function readFocus(scope: Locator, walk: string, n: number): Promise<StopR
         text: mask(text),
         ...(host ? { ringHostClasses: classesOf(host) } : {}),
         checkbox: input !== null && input.type === 'checkbox' && host === null,
+        textControl: noFill && noBorder && pressable && textInk && !inProse,
+        textInk,
+        inProse,
       };
     },
     { walk, n },
@@ -202,14 +237,14 @@ async function walkCell(page: Page, testInfo: TestInfo, row: SurfaceRow, reached
       continue;
     }
     const n = stops.length + 1;
-    const { state: _state, checkbox, ...fields } = read;
+    const { state: _state, checkbox, textControl, ...fields } = read;
     void _state;
     const kind: StopRecord['kind'] = checkbox ? 'checkbox' : 'house';
     const control = page.locator(`[data-ring-census-stop="${walk}-${n}"]`);
-    const stop: StopRecord = { n, ...fields, kind, failures: [] };
+    const stop: StopRecord = { n, ...fields, kind, textControl: textControl === true, failures: [] };
     try {
       // noInk: an empty input or a transparent hit zone draws nothing; its box stands in for its ink.
-      const record = await measureRow(ctx, { id: `${row.id}#${n}`, kind, noInk: true }, control, '', { assert: false });
+      const record = await measureRow(ctx, { id: `${row.id}#${n}`, kind, noInk: true, textControl: textControl === true }, control, '', { assert: false });
       stop.failures = record.failures.map((failure) => ({ rule: failure.rule, message: maskText(failure.message).slice(0, 600) }));
       stop.radius = record.radius;
       stop.ringRadius = record.ringRadius;
