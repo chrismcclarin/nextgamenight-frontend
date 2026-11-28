@@ -872,7 +872,8 @@ export default function KebabMenu({
                 >
                   {/* X69 width (88.9-67): a twoTap item holds the widest of Wait (3), (2), (1) and its
                        armed words from the moment the menu opens, so the item and the menu keep their
-                       size when it arms and when it goes live; a plain item renders its bare label. */}
+                       size when it arms and when it goes live; a plain item renders its label in a plain span
+                       (89.6-47: an element, so the held look can make it transparent; it was a bare text node). */}
                   {/* AMENDED Phase 88.9-52 (W32, width half): the reserve is measured at the armed weight
                        (font-semibold, the weight the gated and armed labels paint at, on the armed
                        branch of this item's className), chosen OVER the resting weight it inherited: the
