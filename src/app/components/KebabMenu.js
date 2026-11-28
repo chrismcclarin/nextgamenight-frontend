@@ -10,7 +10,9 @@ import {
   useConfirmCountdown,
 } from '@/components/ui/confirmDelay';
 import { StatusRegion } from '@/components/ui/StatusRegion';
-import { DelayedSpinner } from '@/components/ui/DelayedSpinner';
+import { BusyHold } from '@/components/ui/BusyHold';
+import { BUSY_HELD_CLASSES, BUSY_SPINNER_CLASSES } from '@/components/ui/Button';
+import { Spinner } from '@/components/ui/Spinner';
 import { ReservedLabel } from '@/components/ui/ReservedLabel';
 import { DEFAULT_ARMED_LABEL, DEFAULT_ARMED_NAME, DISARM_ANNOUNCEMENT } from '@/components/ui/useConfirmAction';
 import { useDismissal } from '@/components/ui/useDismissal';
@@ -772,6 +774,8 @@ export default function KebabMenu({
             const danger = item.danger || isArmed;
             // 88.9-52 (W31): which of the two spinner mounts below this item uses. A property of the
             // item, never its busy flag, so neither mount unmounts when busy drops (the R-C3b hold).
+            // 89.6-47: there is one spinner mount now, a direct child of the item (the two amendments
+            // below); this flag still says whether the label sits in a reserved cell.
             const reservesLabel = Boolean(item.twoTap);
             return (
               /* DECISION Phase 88.6-16 (D-12/D24): the mapped root is keyed on
@@ -797,6 +801,8 @@ export default function KebabMenu({
                  branch. The documented Items API above is where explicit identity
                  would be added if a future render site ever needs it. */
               <li key={index} className={soloItem ? undefined : 'px-1'}>
+                <BusyHold busy={Boolean(item.busy)}>
+                {(held) => (
                 <button
                   type="button"
                   onClick={(event) => handleItemClick(item, index, event.currentTarget)}
@@ -862,7 +868,7 @@ export default function KebabMenu({
                     danger
                       ? `text-content-status-error ${isArmed ? 'bg-status-error-subtle font-semibold' : 'enabled-hover:bg-surface-ghost-hover'}`
                       : 'text-content-primary enabled-hover:bg-surface-ghost-hover'
-                  }`}
+                  }${held ? ` ${BUSY_HELD_CLASSES}` : ''}`}
                 >
                   {/* X69 width (88.9-67): a twoTap item holds the widest of Wait (3), (2), (1) and its
                        armed words from the moment the menu opens, so the item and the menu keep their
@@ -891,7 +897,11 @@ export default function KebabMenu({
                        273.23px at rest and 277.34px at Wait (3) and Tap again at 200% text (capture
                        r3-m). At normal text the 160px floor hid it; a menu whose longest item is a
                        plain one (the member menu) never showed it. Every occupant of the cell now
-                       has one weight in every state, so the cell cannot change with arming. */}
+                       has one weight in every state, so the cell cannot change with arming.
+                       AMENDED Phase 89.6-47 (S4w, owner 2026-11-23: S4-c): the spinner no longer sits in the cell: while it
+                       shows it is centred over the whole row with the words transparent, so nothing in the row can grow.
+                       The cell keeps its reserve (its pr-6 spinner room included): dropping it would change resting
+                       widths, an owner look item, not built here. */}
                   {reservesLabel ? (
                     <ReservedLabel
                       reserve={[...COUNTDOWN_LABELS, DEFAULT_ARMED_LABEL]}
@@ -899,10 +909,9 @@ export default function KebabMenu({
                       reserveTrailing={{ text: item.label, className: 'pr-6 font-normal' }}
                     >
                       {label}
-                      <DelayedSpinner busy={Boolean(item.busy)} className="ml-2 align-middle" />
                     </ReservedLabel>
                   ) : (
-                    label
+                    <span>{label}</span>
                   )}
                   {/* DECISION Phase 88.9-46 (rule 1 kebab busy): a busy item keeps its label and
                        shows the house spinner plus a heard suffix (the same sr-only span Button
@@ -917,10 +926,16 @@ export default function KebabMenu({
                        items.map); the ternary keeps only the heard suffix. An item that navigates on success
                        keeps busy until the page unmounts.
                        AMENDED Phase 88.9-52 (W31): a twoTap item mounts that same element inside its
-                       label cell above; only a plain item mounts it here. */}
-                  {reservesLabel ? null : <DelayedSpinner busy={Boolean(item.busy)} className="ml-2 align-middle" />}
+                       label cell above; only a plain item mounts it here.
+                       AMENDED Phase 89.6-47 (S4w, owner 2026-11-23: S4-c): the item keeps its label in the DOM and the heard
+                       suffix; while the spinner shows the label is transparent and the spinner centred
+                       (src/components/ui/BusyHold.tsx ("DECISION Phase 89.6-47 (BusyHold")). Still an element, not a hook
+                       in the loop. */}
+                  {held ? <Spinner className={BUSY_SPINNER_CLASSES} /> : null}
                   {item.busy ? <span className="sr-only">{item.busySuffix}</span> : null}
                 </button>
+                )}
+                </BusyHold>
               </li>
             );
           })}

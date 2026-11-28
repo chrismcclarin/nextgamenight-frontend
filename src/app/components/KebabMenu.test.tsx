@@ -34,6 +34,7 @@ import { join, resolve } from 'node:path';
 
 import { CONFIRM_DELAY_MS } from '@/components/ui/confirmDelay';
 import { SPINNER_DELAY_MS, SPINNER_MIN_MS } from '@/components/ui/useDelayedSpinner'; // AMENDED Phase 88.9-56 (R-C3b reach): the appear and hold budgets
+import { BUSY_HELD_CLASSES, BUSY_SPINNER_CLASSES } from '@/components/ui/Button';
 import KebabMenu from './KebabMenu';
 import { expectFocusRing, expectRingGround } from '@/test-utils/focusRingAssert';
 
@@ -485,14 +486,19 @@ describe('KebabMenu busy item (rule 1, 88.9-46)', () => {
     await waitFor(() => expect(remove.querySelectorAll('[data-slot="spinner"]')).toHaveLength(1));
     await waitFor(() => expect(leave.querySelectorAll('[data-slot="spinner"]')).toHaveLength(1));
 
+    // AMENDED Phase 89.6-47 (S4w, owner 2026-11-23: S4-c, the later ruling): the spinner no longer
+    // sits inside the label cell. While it shows it is a direct child of the item, centred over
+    // the whole row with the words transparent, so there is no "90px right of a short word" left
+    // to avoid. The lines below pinned the cell as the spinner's parent; they now pin the item as
+    // its parent, the cell holding the word alone, and the reserve untouched.
     const spinner = remove.querySelector('[data-slot="spinner"]') as HTMLElement;
-    const cell = spinner.parentElement as HTMLElement;
-    expect(cell.tagName, 'the spinner sits in the visible label cell, not after the reserved width').toBe('SPAN');
+    expect(spinner.parentElement, 'the spinner is a direct child of the item').toBe(remove);
+    const cell = remove.querySelector('span.inline-grid > span:not([data-reserve]):not([data-reserve-trailing])') as HTMLElement;
+    expect(cell, 'the visible label cell').not.toBeNull();
     expect(cell).not.toHaveAttribute('aria-hidden');
-    expect(cell).not.toHaveAttribute('data-reserve');
+    expect(cell.querySelectorAll('[data-slot="spinner"]'), 'no spinner inside the label cell').toHaveLength(0);
     expect(cell.parentElement?.querySelectorAll('[data-reserve]').length, 'the cell is the reserved label\'s own').toBe(4);
-    expect(cell.firstChild?.textContent, 'the word comes first').toBe('Remove');
-    expect(spinner.previousSibling?.textContent).toBe('Remove');
+    expect(cell.textContent, 'the cell holds the word alone').toBe('Remove');
     // The name and the text order are unchanged: label, then the heard suffix.
     expect(remove.textContent).toBe('Remove, removing');
 
@@ -1155,5 +1161,100 @@ describe('K-hide (89.6-36): an open three-dot menu closes when the page goes to 
       added.mockRestore();
       removed.mockRestore();
     }
+  });
+});
+
+// Phase 89.6-47, S4w-raw (owner pick S4-c, 2026-11-23: Same width, spinner only). A busy item keeps
+// its row: while its spinner shows, the item carries the shared Button's held classes, its words
+// stay in the DOM (transparent) and the spinner is a centred direct child of the item, so nothing
+// in the row can grow. jsdom has no layout: the class tokens, the DOM shape, the name and the
+// focused node are pinned here; the row and menu boxes are measured in a browser
+// (e2e/busy-button-width.spec.ts ("the Manage Members Remove item keeps its row and the menu its size while removing")).
+describe('S4w-raw (89.6-47): a busy menu item keeps its row and the menu its width', () => {
+  const tokens = (el: Element) => (el.getAttribute('class') ?? '').split(/\s+/).filter(Boolean);
+  const HELD = BUSY_HELD_CLASSES.split(' ');
+  const SPINNER = BUSY_SPINNER_CLASSES.split(' ');
+  const advance = (ms: number) =>
+    act(() => {
+      vi.advanceTimersByTime(ms);
+    });
+  const directSpinners = (item: Element) => Array.from(item.children).filter((child) => child.getAttribute('data-slot') === 'spinner');
+
+  it('S4w-raw (89.6-47): a plain busy item has the idle class before the delay; once the spinner shows it carries the held classes, the spinner is a direct child, the name is unchanged, and the focused item is the same node at rest, held and released', () => {
+    vi.useFakeTimers();
+    const itemsWith = (busy: boolean) => [
+      { label: 'Cancel event', danger: true, ariaDisabled: busy, busy, busySuffix: ', cancelling', keepOpen: true, onClick: vi.fn() },
+      { label: 'Leave event', onClick: vi.fn() },
+    ];
+    const { rerender } = render(<KebabMenu ariaLabel="Event actions" items={itemsWith(false)} />);
+    const { list } = openMenu('Event actions');
+    const item = within(list).getByRole('button', { name: 'Cancel event' });
+    const idleItemClass = item.className;
+    const idleListClass = list.className;
+    for (const token of HELD) expect(tokens(item), `at rest the item carries ${token}`).not.toContain(token);
+    const word = Array.from(item.children).find((child) => child.textContent === 'Cancel event');
+    expect(word, 'the label sits in an element child (a bare text node cannot be made transparent)').toBeTruthy();
+    act(() => item.focus());
+    expect(document.activeElement).toBe(item);
+
+    rerender(<KebabMenu ariaLabel="Event actions" items={itemsWith(true)} />);
+    advance(SPINNER_DELAY_MS - 1);
+    expect(item.className, 'before the spinner shows the class string is the idle one').toBe(idleItemClass);
+    expect(item.querySelectorAll('[data-slot="spinner"]')).toHaveLength(0);
+    expect(document.activeElement, 'the focused item before the delay').toBe(item);
+
+    advance(1);
+    for (const token of HELD) expect(tokens(item), `while the spinner shows the item carries ${token}`).toContain(token);
+    for (const token of idleItemClass.split(/\s+/).filter(Boolean)) expect(tokens(item)).toContain(token);
+    expect(directSpinners(item), 'one spinner, a direct child of the item').toHaveLength(1);
+    expect(item.querySelectorAll('[data-slot="spinner"]')).toHaveLength(1);
+    for (const token of SPINNER) expect(tokens(directSpinners(item)[0]), `the spinner carries ${token}`).toContain(token);
+    expect(within(list).getByRole('button', { name: 'Cancel event, cancelling' }), 'the same node, named with its suffix').toBe(item);
+    expect(Array.from(item.children).find((child) => child.textContent === 'Cancel event'), 'the label is still in the DOM').toBe(word);
+    expect(list.className, 'the menu list class is unchanged').toBe(idleListClass);
+    expect(document.activeElement, 'the focused item while held').toBe(item);
+
+    rerender(<KebabMenu ariaLabel="Event actions" items={itemsWith(false)} />);
+    advance(SPINNER_MIN_MS);
+    expect(item.className, 'after the hold the class string is the idle one again').toBe(idleItemClass);
+    expect(item.querySelectorAll('[data-slot="spinner"]')).toHaveLength(0);
+    expect(item.isConnected).toBe(true);
+    expect(document.activeElement, 'the focused item after busy dropped and the hold passed').toBe(item);
+  });
+
+  it('S4w-raw (89.6-47): a twoTap item busy after its commit carries the held classes with the spinner a direct child, none left inside the reserved label cell', () => {
+    vi.useFakeTimers();
+    const itemsWith = (busy: boolean) => [
+      { label: 'Remove', danger: true, twoTap: true, keepOpen: true, armedName: 'Tap again to remove', ariaDisabled: busy, busy, busySuffix: ', removing', onClick: vi.fn() },
+      { label: 'Leave event', onClick: vi.fn() },
+    ];
+    const { rerender } = render(<KebabMenu ariaLabel="Member actions" items={itemsWith(false)} />);
+    const { list } = openMenu();
+    const item = within(list).getByRole('button', { name: 'Remove' });
+    const idleItemClass = item.className;
+    const idleListClass = list.className;
+    // Arm, wait out the gate, commit: the caller then flips the item busy.
+    fireEvent.click(item);
+    advance(CONFIRM_DELAY_MS);
+    fireEvent.click(item);
+    expect(document.activeElement, 'the committed item holds focus (X13-7)').toBe(item);
+    rerender(<KebabMenu ariaLabel="Member actions" items={itemsWith(true)} />);
+    advance(SPINNER_DELAY_MS - 1);
+    expect(item.className, 'before the spinner shows the class string is the idle one').toBe(idleItemClass);
+
+    advance(1);
+    for (const token of HELD) expect(tokens(item), `while the spinner shows the item carries ${token}`).toContain(token);
+    expect(directSpinners(item), 'one spinner, a direct child of the item').toHaveLength(1);
+    for (const token of SPINNER) expect(tokens(directSpinners(item)[0]), `the spinner carries ${token}`).toContain(token);
+    const cell = item.querySelector('span.inline-grid') as HTMLElement;
+    expect(cell, 'the twoTap item keeps its reserved label').not.toBeNull();
+    expect(cell.querySelectorAll('[data-slot="spinner"]'), 'no spinner is left inside the reserved cell').toHaveLength(0);
+    // The reserve is unchanged: the four reserved strings and the trailing reserve of the item's own word.
+    expect(cell.querySelectorAll('[data-reserve]')).toHaveLength(4);
+    expect(cell.querySelector('[data-reserve-trailing]')).toHaveAttribute('data-reserve-trailing', 'Remove');
+    expect(within(list).getByRole('button', { name: 'Remove, removing' }), 'the same node, named with its suffix').toBe(item);
+    expect(item.textContent).toBe('Remove, removing');
+    expect(list.className, 'the menu list class is unchanged').toBe(idleListClass);
+    expect(document.activeElement, 'the focused item while held').toBe(item);
   });
 });
