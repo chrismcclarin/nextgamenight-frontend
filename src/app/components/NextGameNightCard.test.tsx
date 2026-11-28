@@ -62,6 +62,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup, waitFor, within, act } from '@testing-library/react';
 import { SPINNER_MIN_MS } from '@/components/ui/useDelayedSpinner'; // AMENDED Phase 88.9-56 (R-C3b reach): the hold budget
+import { BUSY_HELD_CLASSES, BUSY_SPINNER_CLASSES } from '@/components/ui/Button';
 import userEvent from '@testing-library/user-event';
 
 vi.mock('@/app/components/TimezoneProvider', () => ({
@@ -815,5 +816,50 @@ describe('NextGameNightCard — the RSVP success announcement (W45(a) / V-20)', 
     expect(region).not.toHaveClass('sr-only');
     // And it is NOT re-inked to the error region's red — that ink is the failure's carrier.
     expect(region.className).not.toContain('text-content-status-error');
+  });
+});
+
+// Phase 89.6-47, S4w-raw (owner pick S4-c, 2026-11-23: Same width, spinner only). The hero RSVP
+// buttons are raw buttons drawn in a map, so each is wrapped in BusyHold and adopts the shared
+// Button's held classes while its spinner shows. jsdom has no layout: the classes, the DOM shape,
+// the name and the node are pinned here; the size hold follows from the shared mechanism (only
+// opacity changes on the in-flow children and the spinner is absolutely placed).
+describe('S4w-raw (89.6-47): the hero RSVP holds its size while saving', () => {
+  it("S4w-raw (89.6-47): I'm in keeps its resting class before the delay; once the spinner shows it carries the held classes, the spinner is a direct child, the name still says saving and the button is the same node", async () => {
+    const tokens = (el: Element) => (el.getAttribute('class') ?? '').split(/\s+/).filter(Boolean);
+    const write = deferred<unknown>();
+    submitRsvp.mockReturnValue(write.promise);
+    const user = userEvent.setup();
+    renderCard();
+    await waitFor(() => expect(getEventRsvps).toHaveBeenCalledTimes(1));
+
+    const pressed = yesButton();
+    const restClass = pressed.className;
+    for (const token of BUSY_HELD_CLASSES.split(' ')) expect(tokens(pressed), `at rest the button carries ${token}`).not.toContain(token);
+    const word = Array.from(pressed.children).find((child) => child.textContent === "I'm in");
+    expect(word, 'the label sits in an element child (a bare text node cannot be made transparent)').toBeTruthy();
+
+    await user.click(pressed);
+    // In flight, inside the 200 ms appear delay: the look has not changed.
+    expect(pressed.querySelectorAll('[data-slot="spinner"]')).toHaveLength(0);
+    expect(pressed.className, 'before the spinner shows the class string is the resting one').toBe(restClass);
+
+    await waitFor(() => expect(pressed.querySelectorAll('[data-slot="spinner"]')).toHaveLength(1));
+    for (const token of BUSY_HELD_CLASSES.split(' ')) expect(tokens(pressed), `while the spinner shows the button carries ${token}`).toContain(token);
+    for (const token of restClass.split(/\s+/).filter(Boolean)) expect(tokens(pressed), `the resting token ${token} stays`).toContain(token);
+    const spinners = Array.from(pressed.children).filter((child) => child.getAttribute('data-slot') === 'spinner');
+    expect(spinners, 'one spinner, a direct child of the button').toHaveLength(1);
+    for (const token of BUSY_SPINNER_CLASSES.split(' ')) expect(tokens(spinners[0]), `the spinner carries ${token}`).toContain(token);
+    expect(pressed).toHaveAccessibleName(/^I'm in ?, saving$/);
+    expect(screen.getByRole('button', { name: /^I'm in ?, saving$/ }), 'the same DOM node as at rest').toBe(pressed);
+    expect(Array.from(pressed.children).find((child) => child.textContent === "I'm in"), 'the label is still in the DOM').toBe(word);
+
+    await act(async () => {
+      write.resolve({ id: 'rsvp-own', status: 'yes', note: null });
+      await write.promise;
+    });
+    await waitFor(() => expect(yesButton().querySelector('[data-slot="spinner"]')).toBeNull(), { timeout: SPINNER_MIN_MS + 1500 });
+    expect(yesButton(), 'the same node after the hold').toBe(pressed);
+    for (const token of BUSY_HELD_CLASSES.split(' ')) expect(tokens(pressed), `after the hold the button no longer carries ${token}`).not.toContain(token);
   });
 });

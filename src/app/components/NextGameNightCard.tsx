@@ -17,7 +17,9 @@ import * as React from 'react';
 
 import { useTimezone } from '@/app/components/TimezoneProvider';
 import { Card } from '@/components/ui/Card';
-import { DelayedSpinner } from '@/components/ui/DelayedSpinner';
+import { BusyHold } from '@/components/ui/BusyHold';
+import { BUSY_HELD_CLASSES, BUSY_SPINNER_CLASSES } from '@/components/ui/Button';
+import { Spinner } from '@/components/ui/Spinner';
 import { StatusRegion } from '@/components/ui/StatusRegion';
 import { getFetchErrorMessage } from '@/components/ui/useFetchErrorState';
 import { rsvpAPI } from '@/lib/api';
@@ -494,8 +496,9 @@ const NextGameNightCard = React.forwardRef<HTMLDivElement, NextGameNightCardProp
               const otherInFlight = submitting !== null && !isFlight;
 
               return (
+                <BusyHold busy={isFlight} key={key}>
+                {(held) => (
                 <button
-                  key={key}
                   type="button"
                   aria-pressed={isSelected}
                   /*
@@ -546,18 +549,19 @@ const NextGameNightCard = React.forwardRef<HTMLDivElement, NextGameNightCardProp
                         // (`DECISION Phase 87.7 D-18`).
                         [config.activeBg, config.activeBorder, 'text-content-primary']
                       : ['bg-surface-card', config.hoverBg, 'text-content-secondary'],
-                    otherInFlight && 'opacity-50 cursor-not-allowed'
+                    otherInFlight && 'opacity-50 cursor-not-allowed',
+                    held && BUSY_HELD_CLASSES
                   )}
                 >
-                  {/* DECISION Phase 88.9-47 (rule 1, hero RSVP): the in-flight hero button keeps its visible label beside the house Spinner, chosen OVER the shipped spinner-only state — rule 1 (the label never changes while busy) is universal; the heard name is unchanged. AMENDED Phase 88.9-56 (R-C3b reach): the label is ONE text node in both states and the spinner is the delayed, held element beside it. */}
-                  {HERO_BUTTON_TEXT[key]}
+                  {/* DECISION Phase 88.9-47 (rule 1, hero RSVP): the in-flight hero button keeps its visible label beside the house Spinner, chosen OVER the shipped spinner-only state — rule 1 (the label never changes while busy) is universal; the heard name is unchanged. AMENDED Phase 88.9-56 (R-C3b reach): the label is ONE text node in both states and the spinner is the delayed, held element beside it. AMENDED Phase 89.6-47 (S4w, owner 2026-11-23: S4-c, the later ruling): the label stays one text node in the DOM and in the name; while the spinner shows it is transparent and the spinner centred, so the hero keeps its size (src/components/ui/BusyHold.tsx ("DECISION Phase 89.6-47 (BusyHold")). */}
+                  <span>{HERO_BUTTON_TEXT[key]}</span>
                   {/* The house Spinner (src/components/ui/Spinner.tsx ("export { Spinner };")), kept in
                       PLACE so the button element — and therefore DOM focus — survives the submit. The raw
                       hero button is not flex, so the spinner takes the same spacing plan 88.9-45 gives
                       AvailabilityForm's raw buttons. AMENDED Phase 88.9-56 (R-C3b reach): it is mounted in
                       both states and shows only after 200 ms of flight, then keeps 500 ms; the hero stays
                       mounted after the write, so it finishes its hold. */}
-                  <DelayedSpinner busy={isFlight} className="ml-2 align-middle" />
+                  {held ? <Spinner className={BUSY_SPINNER_CLASSES} /> : null}
                   {/* The button deliberately KEEPS focus in flight (aria-disabled,
                       D-08/A-5) — so it must keep an accessible NAME too, or the
                       focused control announces as nothing for the whole round trip
@@ -566,6 +570,8 @@ const NextGameNightCard = React.forwardRef<HTMLDivElement, NextGameNightCardProp
                       suffix and the heard name is still '<label>, saving'. */}
                   {isFlight ? <span className="sr-only">, saving</span> : null}
                 </button>
+                )}
+                </BusyHold>
               );
             })}
           </div>

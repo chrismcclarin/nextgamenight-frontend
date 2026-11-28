@@ -26,7 +26,8 @@ import { resolve } from 'node:path';
 import * as React from 'react';
 import { act, render, screen, cleanup, waitFor, fireEvent, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SPINNER_MIN_MS } from '@/components/ui/useDelayedSpinner';
+import { SPINNER_DELAY_MS, SPINNER_MIN_MS } from '@/components/ui/useDelayedSpinner';
+import { BUSY_HELD_CLASSES, BUSY_SPINNER_CLASSES } from '@/components/ui/Button';
 import { expectFocusRingEdge, expectFocusRingInset, expectRingGround } from '@/test-utils/focusRingAssert'; // AMENDED Phase 88.9-54 (R-C3b): the hold budget
 
 const SELF_UUID = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
@@ -3017,7 +3018,12 @@ describe('friend Remove takes the one inline two-tap look (88.9-52: W38)', () =>
     expect(classes()).not.toContain('font-semibold');
     const spinner = remove.querySelector('[data-slot="spinner"]') as HTMLElement;
     expect(remove.firstElementChild).toBe(spinner);
-    expect(spinner.className.split(/\s+/)).toContain('mr-2');
+    // AMENDED Phase 89.6-47 (S4w, owner 2026-11-23: S4-c, the later ruling): the spinner is centred
+    // over the control with the label transparent, so it no longer needs a gap on either side.
+    // This pinned mr-2 (the spinner leading the word); it now pins the shared spinner classes and
+    // no margin of its own. The spinner is still the first child, where W38 put it.
+    for (const token of BUSY_SPINNER_CLASSES.split(' ')) expect(spinner.className.split(/\s+/), token).toContain(token);
+    expect(spinner.className.split(/\s+/)).not.toContain('mr-2');
     expect(spinner.className.split(/\s+/)).not.toContain('ml-2');
     expect(remove).toHaveTextContent(/^Remove$/);
 
@@ -3256,5 +3262,64 @@ describe('friends page name, one source (88.9-52 R3)', () => {
       auth.user = saved;
       restoreLocation();
     }
+  });
+});
+
+// Phase 89.6-47, S4w-raw (owner pick S4-c, 2026-11-23: Same width, spinner only). The friend Remove
+// is a raw button drawn in a row map (BusyHold): while its spinner shows it carries the shared held
+// classes and the spinner is a centred direct child, so Remove neither grows nor moves. jsdom has no
+// layout: classes, DOM shape, name and the focused node are pinned here.
+describe('S4w-raw (89.6-47): the friend Remove holds its size while removing', () => {
+  it('S4w-raw (89.6-47): Remove keeps its resting class before the delay; once the spinner shows it carries the held classes with the spinner a direct child, the name is unchanged, and the focused button is the same node at rest, held and released', async () => {
+    const tokens = (el: Element) => (el.getAttribute('class') ?? '').split(/\s+/).filter(Boolean);
+    const HELD = BUSY_HELD_CLASSES.split(' ');
+    const heldRemove = deferred<unknown>();
+    (friendshipsAPI.removeFriend as Mock).mockReturnValueOnce(heldRemove.promise);
+    renderFriends();
+    const remove = await screen.findByRole('button', { name: 'Remove Dana' });
+    const restClass = remove.className;
+    for (const token of HELD) expect(tokens(remove), `at rest the button carries ${token}`).not.toContain(token);
+    const label = remove.querySelector('span.inline-grid');
+    expect(label, 'the label is an element (the reserved label)').not.toBeNull();
+    act(() => remove.focus());
+    expect(document.activeElement).toBe(remove);
+
+    // Fake timers from here (the mount fetches have settled): arm, wait out the gate, commit.
+    vi.useFakeTimers();
+    fireEvent.click(remove);
+    passGate();
+    fireEvent.click(remove);
+    expect(remove).toHaveAccessibleName('Remove Dana, removing');
+    act(() => {
+      vi.advanceTimersByTime(SPINNER_DELAY_MS - 1);
+    });
+    expect(remove.querySelectorAll('[data-slot="spinner"]')).toHaveLength(0);
+    expect(remove.className, 'before the spinner shows the class string is the resting one').toBe(restClass);
+    expect(document.activeElement, 'the focused button before the delay').toBe(remove);
+
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    for (const token of HELD) expect(tokens(remove), `while the spinner shows the button carries ${token}`).toContain(token);
+    for (const token of restClass.split(/\s+/).filter(Boolean)) expect(tokens(remove), `the resting token ${token} stays`).toContain(token);
+    const spinners = Array.from(remove.children).filter((child) => child.getAttribute('data-slot') === 'spinner');
+    expect(spinners, 'one spinner, a direct child of the button').toHaveLength(1);
+    for (const token of BUSY_SPINNER_CLASSES.split(' ')) expect(tokens(spinners[0]), `the spinner carries ${token}`).toContain(token);
+    expect(remove).toHaveAccessibleName('Remove Dana, removing');
+    expect(remove.querySelector('span.inline-grid'), 'the label element is unchanged').toBe(label);
+    expect(document.activeElement, 'the focused button while held').toBe(remove);
+
+    // The write fails, so the row stays: busy drops and the hold runs out.
+    await act(async () => {
+      heldRemove.reject(new Error('remove failed'));
+      await heldRemove.promise.catch(() => undefined);
+    });
+    act(() => {
+      vi.advanceTimersByTime(SPINNER_MIN_MS);
+    });
+    expect(remove.isConnected, 'a failed remove keeps the row').toBe(true);
+    expect(remove.querySelectorAll('[data-slot="spinner"]')).toHaveLength(0);
+    for (const token of HELD) expect(tokens(remove), `after the hold the button no longer carries ${token}`).not.toContain(token);
+    expect(document.activeElement, 'the focused button after busy dropped and the hold passed').toBe(remove);
   });
 });

@@ -37,8 +37,9 @@ import { EmptyState } from '../../components/ui/EmptyState';
 import { ErrorFallback } from '../../components/ui/ErrorFallback';
 import { CentredPageFrame } from '../../components/ui/CentredPageFrame';
 import { Input, SelectControl } from '../../components/ui/Input';
-import { Button } from '../../components/ui/Button';
-import { DelayedSpinner } from '../../components/ui/DelayedSpinner';
+import { Button, BUSY_HELD_CLASSES, BUSY_SPINNER_CLASSES } from '../../components/ui/Button';
+import { BusyHold } from '../../components/ui/BusyHold';
+import { Spinner } from '../../components/ui/Spinner';
 import { ReservedLabel } from '../../components/ui/ReservedLabel';
 import { Heading } from '../../components/ui/Heading';
 import { StatusRegion } from '../../components/ui/StatusRegion';
@@ -1713,6 +1714,8 @@ function FriendsPage() {
                                                             const removing = actionLoading[friendship.id] === 'remove';
                                                             const armed = removeFriendGate.isArmed(friendship.id);
                                                             return (
+                                                                <BusyHold busy={removing}>
+                                                                {(held) => (
                                                                 <button
                                                                     // targetId is the FRIENDSHIP id (what the API takes) and
                                                                     // targetLabel is the person — the live region names them,
@@ -1753,7 +1756,7 @@ function FriendsPage() {
                                                                     // (the only one of the three with a box).
                                                                     className={`bb-row-end gap-0 flex-nowrap ml-auto inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-btn px-2 text-sm text-content-status-error hover:bg-status-error-subtle focus:outline-hidden focus-visible:focus-ring ${
                                                                         armed ? 'font-semibold' : ''
-                                                                    }`}
+                                                                    }${held ? ` ${BUSY_HELD_CLASSES}` : ''}`}
                                                                 >
                                                                     {/* DECISION Phase 88.9-52 (W38): the busy spinner sits BEFORE the word
                                                                         (mr-2), chosen OVER after it (ml-2, the raw-host idiom): this
@@ -1765,8 +1768,11 @@ function FriendsPage() {
                                                                         The delayed, held element is unchanged (AMENDED Phase 88.9-56,
                                                                         R-C3b reach: the row leaves with the friend on success, so the
                                                                         hold ends with the host); the suffix rides the aria-label above.
-                                                                        Moving it back after the word is a decision, not a cleanup. */}
-                                                                    <DelayedSpinner busy={removing} className="mr-2" />
+                                                                        Moving it back after the word is a decision, not a cleanup.
+                                                                        AMENDED Phase 89.6-47 (S4w, owner 2026-11-23: S4-c): the spinner is now centred over the
+                                                                        control with the label transparent, so Remove neither grows nor moves while the write
+                                                                        runs; the slot reserved at rest stays REJECTED. */}
+                                                                    {held ? <Spinner className={BUSY_SPINNER_CLASSES} /> : null}
                                                                     {/* X69 width (88.9-67): from the arm the label holds the widest of
                                                                         Wait (3), (2), (1) and Tap again (R13, 88.9-52: the short visible words), so the row does not
                                                                         move when the wait ends; at rest nothing is reserved.
@@ -1780,6 +1786,8 @@ function FriendsPage() {
                                                                         {removeFriendGate.labelFor(friendship.id, 'Remove')}
                                                                     </ReservedLabel>
                                                                 </button>
+                                                                )}
+                                                                </BusyHold>
                                                             );
                                                         })()}
                                                     </div>

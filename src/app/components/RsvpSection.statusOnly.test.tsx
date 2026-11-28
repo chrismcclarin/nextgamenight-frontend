@@ -24,6 +24,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, cleanup, waitFor, fireEvent, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SPINNER_MIN_MS } from '@/components/ui/useDelayedSpinner'; // R-C3b (88.9-56): the hold budget
+import { BUSY_HELD_CLASSES, BUSY_SPINNER_CLASSES } from '@/components/ui/Button';
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -1395,5 +1396,75 @@ describe('RsvpSection loader without an identity row (88.9-52: PIX-6)', () => {
     render(<RsvpSection eventId={EVENT_ID} self={undefined} eventDate={EVENT_DATE} />);
     await waitFor(() => expect(screen.queryByText('Loading RSVPs...')).toBeNull());
     expect(screen.getByText('Could not load RSVPs')).toBeInTheDocument();
+  });
+});
+
+// Phase 89.6-47, S4w-raw (owner pick S4-c, 2026-11-23: Same width, spinner only). The trio buttons
+// are raw buttons drawn in a map (BusyHold); Save note is a Button and now rides its busy prop.
+// jsdom has no layout: classes, DOM shape, name and node are pinned here; the trio's boxes are
+// measured in a browser (e2e/busy-button-width.spec.ts ("an RSVP status keeps its size while saving")).
+describe('S4w-raw (89.6-47): the RSVP trio and Save note hold their size while saving', () => {
+  const tokens = (el: Element) => (el.getAttribute('class') ?? '').split(/\s+/).filter(Boolean);
+  const HELD = BUSY_HELD_CLASSES.split(' ');
+  const SPINNER = BUSY_SPINNER_CLASSES.split(' ');
+  const directSpinners = (el: Element) => Array.from(el.children).filter((child) => child.getAttribute('data-slot') === 'spinner');
+
+  it('S4w-raw (89.6-47): an in-flight status keeps its resting class before the delay; once the spinner shows it carries the held classes, the spinner is a direct child, the name still says saving and the button is the same node', async () => {
+    const user = userEvent.setup();
+    const write = deferred<unknown>();
+    submitRsvp.mockReturnValue(write.promise);
+    renderSection();
+
+    const no = await screen.findByRole('button', { name: statusConfig.no.buttonText });
+    const restClass = no.className;
+    for (const token of HELD) expect(tokens(no), `at rest the button carries ${token}`).not.toContain(token);
+    const word = Array.from(no.children).find((child) => child.textContent === statusConfig.no.buttonText);
+    expect(word, 'the status word sits in an element child (a bare text node cannot be made transparent)').toBeTruthy();
+
+    await user.click(no);
+    expect(no.querySelectorAll('[data-slot="spinner"]')).toHaveLength(0);
+    expect(no.className, 'before the spinner shows the class string is the resting one').toBe(restClass);
+
+    await waitFor(() => expect(no.querySelectorAll('[data-slot="spinner"]')).toHaveLength(1));
+    for (const token of HELD) expect(tokens(no), `while the spinner shows the button carries ${token}`).toContain(token);
+    for (const token of restClass.split(/\s+/).filter(Boolean)) expect(tokens(no), `the resting token ${token} stays`).toContain(token);
+    expect(directSpinners(no), 'one spinner, a direct child of the button').toHaveLength(1);
+    for (const token of SPINNER) expect(tokens(directSpinners(no)[0]), `the spinner carries ${token}`).toContain(token);
+    expect(screen.getByRole('button', { name: statusConfig.no.buttonText + ', saving' }), 'the same DOM node as at rest').toBe(no);
+    expect(Array.from(no.children).find((child) => child.textContent === statusConfig.no.buttonText), 'the word is still in the DOM').toBe(word);
+
+    await act(async () => {
+      write.resolve({ id: 'rsvp-own', status: 'no', note: null });
+      await write.promise;
+    });
+    await waitFor(() => expect(no.querySelectorAll('[data-slot="spinner"]')).toHaveLength(0), { timeout: SPINNER_MIN_MS + 1500 });
+    expect(no.isConnected, 'the trio button is the same node across busy').toBe(true);
+    for (const token of HELD) expect(tokens(no), `after the hold the button no longer carries ${token}`).not.toContain(token);
+  });
+
+  it('S4w-raw (89.6-47): Save note rides Button busy: one spinner with the shared spinner classes after the delay, named Save note, saving, aria-disabled, and no suffix span of its own', async () => {
+    const user = userEvent.setup();
+    renderSection();
+    const save = await screen.findByRole('button', { name: 'Save note' });
+    const write = deferred<unknown>();
+    submitRsvp.mockReturnValue(write.promise);
+    await user.click(save);
+
+    expect(save).toHaveAttribute('aria-disabled', 'true');
+    expect(save).not.toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save note, saving' })).toBe(save);
+    await waitFor(() => expect(save.querySelectorAll('[data-slot="spinner"]')).toHaveLength(1));
+    expect(directSpinners(save), 'one spinner, a direct child of the button').toHaveLength(1);
+    for (const token of SPINNER) expect(tokens(directSpinners(save)[0]), `the spinner carries ${token}`).toContain(token);
+    for (const token of HELD) expect(tokens(save), `while the spinner shows the button carries ${token}`).toContain(token);
+    // Button draws the heard suffix itself: exactly one sr-only span, and it is Button's.
+    const suffixes = Array.from(save.querySelectorAll('.sr-only')).filter((node) => node.textContent === ', saving');
+    expect(suffixes, 'one heard suffix, not two').toHaveLength(1);
+    expect(save.textContent).toBe('Save note, saving');
+
+    await act(async () => {
+      write.resolve({ id: 'rsvp-own', status: 'yes', note: null });
+      await write.promise;
+    });
   });
 });

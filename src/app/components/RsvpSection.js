@@ -7,8 +7,9 @@ import ClickableMemberName from './ClickableMemberName';
 // travelled with it.
 import { statusConfig } from './rsvpStatusConfig';
 import { Textarea } from '../../components/ui/Input';
-import { Button } from '../../components/ui/Button';
-import { DelayedSpinner } from '../../components/ui/DelayedSpinner';
+import { Button, BUSY_HELD_CLASSES, BUSY_SPINNER_CLASSES } from '../../components/ui/Button';
+import { BusyHold } from '../../components/ui/BusyHold';
+import { Spinner } from '../../components/ui/Spinner';
 import { Icon } from '../../components/ui/Icon';
 import { StatusRegion } from '../../components/ui/StatusRegion';
 import { Heading } from '../../components/ui/Heading';
@@ -439,8 +440,9 @@ export default function RsvpSection({ eventId, self, eventDate, onRsvpChange }) 
                    the phone arm catches a rendered breach, and neither substitutes for the
                    other (jsdom performs no layout).
                    AMENDED Phase 89.6-19 (rsvp-trio): the bare buttons and the inherited corners stand; the column arm repeats the corner rule top and bottom. */
+                <BusyHold busy={isLoading} key={status}>
+                {(held) => (
                 <button
-                  key={status}
                   type="button"
                   aria-pressed={isActive}
                   aria-disabled={isLoading || undefined}
@@ -453,19 +455,22 @@ export default function RsvpSection({ eventId, self, eventDate, onRsvpChange }) 
                       : `bg-surface-card ${config.hoverBg} text-content-secondary`
                     }
                     ${otherInFlight ? 'opacity-50 cursor-not-allowed' : ''}
-                  `}
+                  ${held ? ` ${BUSY_HELD_CLASSES}` : ''}`}
                 >
                   {/* DECISION Phase 88.9-56 (rule 1 + R-C3b reach, 2026-11-10): the in-flight RSVP button keeps its
                       visible status word beside the delayed spinner, chosen OVER the shipped spinner-only state (the
                       pre-47 hero shape) — with a 200 ms appear delay a spinner-only button would be EMPTY for that
                       window, and rule 1 (the label never changes while busy; Δ29, universal) already forbade the swap;
                       the heard name is unchanged; the trio stays mounted after the save, so its spinner finishes its
-                      hold. */}
-                  {config.buttonText}
+                      hold.
+                      AMENDED Phase 89.6-47 (S4w, owner 2026-11-23: S4-c): the word still shows for the 200 ms appear window, so
+                      the button is never empty; once the spinner shows the word turns transparent under it and the button
+                      keeps its size. */}
+                  <span>{config.buttonText}</span>
                   {/* AMENDED Phase 88.9-56 (R-C3b reach): the shipped spinner was swapped in PLACE of the status
                       word; the word now stays and the spinner sits beside it, so the button element — and
                       therefore DOM focus — still survives the submit. */}
-                  <DelayedSpinner busy={isLoading} className="ml-2 align-middle" />
+                  {held ? <Spinner className={BUSY_SPINNER_CLASSES} /> : null}
                   {/* The button deliberately KEEPS focus in flight (`aria-disabled` above), so
                       it must keep an accessible NAME too — otherwise the control the user just
                       activated announces as nothing for the whole round trip (WCAG 4.1.2; the hero's
@@ -476,6 +481,8 @@ export default function RsvpSection({ eventId, self, eventDate, onRsvpChange }) 
                       span carries only the suffix. */}
                   {isLoading ? <span className="sr-only">, saving</span> : null}
                 </button>
+                )}
+                </BusyHold>
               );
             })}
           </div>
@@ -593,6 +600,7 @@ export default function RsvpSection({ eventId, self, eventDate, onRsvpChange }) 
                   were never rendering anything. */}
               <Button
                 variant="primary"
+                busy={savingNote}
                 aria-disabled={savingNote || undefined}
                 onClick={handleSaveNote}
               >
@@ -603,9 +611,11 @@ export default function RsvpSection({ eventId, self, eventDate, onRsvpChange }) 
                     ml-2 this control has shipped; moving Save note onto busy is a look change,
                     a decision, not a cleanup.
                     AMENDED Phase 88.9-56 (R-C3b reach): its spinner is the delayed, held element mounted
-                    outside the savingNote guard (still not Button's busy); the guard keeps the suffix. */}
-                <DelayedSpinner busy={savingNote} className="ml-2 align-middle" />
-                {savingNote && <span className="sr-only">, saving</span>}
+                    outside the savingNote guard (still not Button's busy); the guard keeps the suffix.
+                    AMENDED Phase 89.6-47 (S4w, owner 2026-11-23: S4-c): Save note now rides Button's busy. Both
+                    reasons above are gone: busy's suffix is the settled ', saving'
+                    (src/components/ui/Button.tsx ("busySuffix = ', saving',")) and S4-c centres the spinner, so
+                    there is no ml-2 to drop. Moving it back to its own spinner is a decision, not a cleanup. */}
               </Button>
             </div>
           </div>
