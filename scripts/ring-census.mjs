@@ -288,6 +288,8 @@ function listLines({ rows, dynamic }, { withRows = false } = {}) {
 
 const stopName = (surface, stop, cell) => `${surface}#${stop.n}@${cell}`;
 const labelOf = (stop) => collapse(stop.ariaLabel || stop.text || '');
+/** What a stop is, in a few words, for a line a person reads: its tag, role and the start of its label. */
+const whatOf = (stop) => `${stop.tag ?? '?'}${stop.role ? `[${stop.role}]` : ''} "${labelOf(stop).slice(0, 30)}"`;
 /** The id of a stop that credited no row: <surface id>|<tag> <first 4 class tokens>. */
 const unmatchedId = (surface, stop) => `${surface}|${[stop.tag ?? '?', ...(stop.classes ?? []).slice(0, 4)].join(' ')}`;
 
@@ -351,14 +353,14 @@ export function joinResults(list, rawSurfaces) {
           (candidate) => !ringCandidates.some((other) => other !== candidate && other.key.length > candidate.key.length && candidate.key.every((token) => other.key.includes(token))),
         );
         if (ringCandidates.length === 1) credited.push(ringCandidates[0].row.id);
-        else if (ringCandidates.length > 1) ambiguous.push({ stop: name, kind: 'ring', ids: ringCandidates.map((candidate) => candidate.row.id) });
+        else if (ringCandidates.length > 1) ambiguous.push({ stop: name, kind: 'ring', ids: ringCandidates.map((candidate) => candidate.row.id), what: whatOf(stop) });
 
         // (2) button rows: the accessible name, narrowed by the row's tokens.
         const label = labelOf(stop);
         if (label !== '') {
           const buttonCandidates = buttonRows.filter((candidate) => candidate.key === label && candidate.narrowing.every((token) => ownClasses.has(token)));
           if (buttonCandidates.length === 1) credited.push(buttonCandidates[0].row.id);
-          else if (buttonCandidates.length > 1) ambiguous.push({ stop: name, kind: 'button', ids: buttonCandidates.map((candidate) => candidate.row.id) });
+          else if (buttonCandidates.length > 1) ambiguous.push({ stop: name, kind: 'button', ids: buttonCandidates.map((candidate) => candidate.row.id), what: whatOf(stop) });
         }
 
         // (3) checkbox rows: the aria-label, id or name.
@@ -366,7 +368,7 @@ export function joinResults(list, rawSurfaces) {
           const names = [stop.ariaLabel, stop.id, stop.name].filter(Boolean).map(collapse);
           const checkboxCandidates = checkboxRows.filter((candidate) => names.includes(candidate.key));
           if (checkboxCandidates.length === 1) credited.push(checkboxCandidates[0].row.id);
-          else if (checkboxCandidates.length > 1) ambiguous.push({ stop: name, kind: 'checkbox', ids: checkboxCandidates.map((candidate) => candidate.row.id) });
+          else if (checkboxCandidates.length > 1) ambiguous.push({ stop: name, kind: 'checkbox', ids: checkboxCandidates.map((candidate) => candidate.row.id), what: whatOf(stop) });
         }
 
         for (const rowId of credited) present.add(rowId);
@@ -423,7 +425,7 @@ export function joinResults(list, rawSurfaces) {
     const key = `${entry.stop.replace(/@.*$/, '')}|${entry.ids.join(';')}`;
     if (seenAmbiguous.has(key)) continue;
     seenAmbiguous.add(key);
-    lines.push(`ambiguous: ${entry.stop} ${entry.ids.join(' ; ')}`);
+    lines.push(`ambiguous: ${entry.stop} ${entry.ids.join(' ; ')} | ${entry.what}`);
   }
   for (const rowId of missing) lines.push(`missing: ${rowId}`);
   lines.push(...dynamicLines(list));
@@ -476,7 +478,8 @@ const validReason = (reason) => {
 };
 const validRoute = (route) => {
   if (typeof route !== 'string') return false;
-  if (route.startsWith('89.6-46:')) return PLAN_46_ROUTES.some((form) => form.test(route));
+  // An id red for two rules carries one form per rule, joined by "; ".
+  if (route.startsWith('89.6-46:')) return route.split('; ').every((part) => PLAN_46_ROUTES.some((form) => form.test(part)));
   return PLAN_WORDS.test(route) || PHASE_WORDS.test(route) || OWNER_WORDS.test(route);
 };
 
@@ -657,7 +660,7 @@ function selfTest() {
   check(
     '(v) identical ring keys in two files: one ambiguous line with both ids',
     linesOf(twinJoin.lines, 'ambiguous:'),
-    ['ambiguous: R17#1@320x568-dark-200 src/app/one.js|ring|focus-visible:focus-ring rounded-sm ; src/app/two.js|ring|focus-visible:focus-ring rounded-sm'],
+    ['ambiguous: R17#1@320x568-dark-200 src/app/one.js|ring|focus-visible:focus-ring rounded-sm ; src/app/two.js|ring|focus-visible:focus-ring rounded-sm | a "x"'],
   );
   // (vii) a bare literal and a longer one that contains it: only the longer one is credited.
   const nested = extractRows([file('src/app/bare.js', "const a = 'focus-visible:focus-ring';"), file('src/app/long.js', "const b = 'underline focus-visible:focus-ring';")], variants);
@@ -756,6 +759,8 @@ function selfTest() {
   check('close: a red row routed by name', verdict(closeOf(list, redRow, { routed: { [RING_A]: '89.6-46: G1 radius at src/app/a.js' } })), 'PASS');
   check('close: a route that names nobody', verdict(closeOf(list, redRow, { routed: { [RING_A]: 'accepted' } })), 'FAIL');
   check('close: a plan 46 route outside the route forms', verdict(closeOf(list, redRow, { routed: { [RING_A]: '89.6-46: tidy it up at src/app/a.js' } })), 'FAIL');
+  check('close: one route form per failing rule, joined', verdict(closeOf(list, redRow, { routed: { [RING_A]: '89.6-46: G1 radius at src/app/a.js; 89.6-46: BP-5 scroll padding at src/app/a.js' } })), 'PASS');
+  check('close: a joined route with one part outside the forms', verdict(closeOf(list, redRow, { routed: { [RING_A]: '89.6-46: G1 radius at src/app/a.js; and tidy it' } })), 'FAIL');
   check('close: a route to a phase', verdict(closeOf(list, redRow, { routed: { [RING_A]: 'Phase 91: the ring rule for this control' } })), 'PASS');
   check('close: a route whose row is no longer red is stale', verdict(closeOf(list, surfaceOf(FIXTURE_STOPS), { routed: { [RING_A]: '89.6-46: G1 radius at src/app/a.js' } })), 'FAIL');
   const capped = [{ id: 'R17', ms: 1, cells: [{ cell: '320x568-dark-200', walk: 'walk-cap', stops: FIXTURE_STOPS }] }];

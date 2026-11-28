@@ -110,7 +110,8 @@ interface StopRecord extends Omit<StopRead, 'state' | 'checkbox'> {
 
 interface CellWalk {
   cell: string;
-  walk: 'returned' | 'body' | 'left-dialog' | 'walk-cap';
+  /** How the walk ended: back at a stop it had seen, out of the document, out of the scope, the scope closed, no control to start at, or the Tab cap. */
+  walk: 'returned' | 'body' | 'left-scope' | 'closed' | 'no-stops' | 'walk-cap';
   tabs: number;
   stops: StopRecord[];
 }
@@ -212,14 +213,42 @@ async function walkCell(page: Page, testInfo: TestInfo, row: SurfaceRow, reached
   let ended: CellWalk['walk'] = 'walk-cap';
   let tabs = 0;
 
-  await page.evaluate(() => {
-    const active = document.activeElement;
-    if (active instanceof HTMLElement) active.blur();
-  });
-  for (; tabs < TAB_CAP; ) {
-    await page.keyboard.press('Tab');
-    tabs += 1;
-    const read = await readFocus(scope, walk, stops.length + 1);
+  // Where the walk begins: at the first control of the scope that Tab can reach, found in the page
+  // and given the focus there (measureRow focuses each control the same way). Starting inside the
+  // scope keeps a menu or popover open (a blur would close it), does not fight a dialog's focus
+  // trap, and makes the stop numbers the same in every cell; a blur alone would leave the next Tab
+  // starting where the last cell's walk ended. A scope with no such control has no stops.
+  const begun = await scope
+    .evaluate((scopeEl) => {
+      const selector = 'a[href], button, input, select, textarea, summary, [tabindex], [contenteditable="true"]';
+      const candidates = [...(scopeEl.matches(selector) ? [scopeEl as HTMLElement] : []), ...Array.from(scopeEl.querySelectorAll<HTMLElement>(selector))];
+      const first = candidates.find(
+        (el) =>
+          el.tabIndex >= 0 &&
+          !(el as HTMLButtonElement).disabled &&
+          !(el instanceof HTMLInputElement && el.type === 'hidden') &&
+          el.closest('[inert]') === null &&
+          el.checkVisibility({ visibilityProperty: true }),
+      );
+      if (!first) return false;
+      first.focus();
+      return document.activeElement === first;
+    })
+    .catch(() => false);
+  if (!begun) return { cell: cell.id, walk: 'no-stops', tabs: 0, stops };
+  for (let first = true; tabs < TAB_CAP; first = false) {
+    if (!first) {
+      await page.keyboard.press('Tab');
+      tabs += 1;
+    }
+    let read: StopRead;
+    try {
+      read = await readFocus(scope, walk, stops.length + 1);
+    } catch {
+      // The scope left the page (a menu or popover closes when the focus leaves it).
+      ended = 'closed';
+      break;
+    }
     if (read.state === 'body') {
       // Focus left the document (or nothing takes focus): the walk is over once it has begun.
       ended = 'body';
@@ -230,11 +259,11 @@ async function walkCell(page: Page, testInfo: TestInfo, row: SurfaceRow, reached
       break;
     }
     if (read.state === 'outside') {
-      if (reached.dialog) {
-        ended = 'left-dialog';
-        break;
-      }
-      continue;
+      // Tab follows the document order, so the stops of one scope are consecutive: once the walk
+      // steps out, nothing of the scope is left (and a page may hold hundreds of stops after it:
+      // the Create Event week grid at 320 wide and 200% text).
+      ended = 'left-scope';
+      break;
     }
     const n = stops.length + 1;
     const { state: _state, checkbox, textControl, ...fields } = read;
@@ -290,6 +319,7 @@ async function runRow(page: Page, row: SurfaceRow, testInfo: TestInfo): Promise<
   // The test timeout is long (a surface with many stops takes minutes), so every action is bounded
   // here: a reach whose click can never land must fail in half a minute, not hold its worker.
   page.setDefaultTimeout(30_000);
+  page.setDefaultNavigationTimeout(60_000);
 
   const cells: CellWalk[] = [];
   let broke: unknown;
@@ -297,10 +327,24 @@ async function runRow(page: Page, row: SurfaceRow, testInfo: TestInfo): Promise<
     const mine = cellsOf(theme);
     if (mine.length === 0) return;
     await page.emulateMedia({ colorScheme: theme });
-    await page.setViewportSize(row.reachAt ?? { width: mine[0].width, height: mine[0].height });
-    const reached = await reach(page);
+    const open = async (): Promise<{ root: Locator; dialog?: Locator }> => {
+      await page.setViewportSize(row.reachAt ?? { width: mine[0].width, height: mine[0].height });
+      return reach(page);
+    };
+    let reached = await open();
     await assertTheme(page, theme);
+    let closed = false;
     for (const cell of mine) {
+      // A surface the last walk closed (a menu or panel closes when the focus leaves it) is opened
+      // again by its reach, on the same page under the same guard.
+      const scope = reached.dialog ?? reached.root;
+      if (closed || !(await scope.isVisible().catch(() => false))) {
+        // Opened as the first reach opened it (at the first cell's window, where a phone-only
+        // surface exists), then brought to the first cell's text size before the window changes:
+        // the order every cell after the first was reached in.
+        reached = await open();
+        if (cell !== mine[0]) await applySweepCell(page, mine[0], `${row.id} ${mine[0].id} (reopened)`);
+      }
       await applySweepCell(page, cell, `${row.id} ${cell.id}`);
       await page.evaluate(() => document.fonts.ready.then(() => undefined));
       await settleAnimations(reached.root);
@@ -310,7 +354,9 @@ async function runRow(page: Page, row: SurfaceRow, testInfo: TestInfo): Promise<
       // reach keeps Playwright's own default.
       page.setDefaultTimeout(10_000);
       try {
-        cells.push(await walkCell(page, testInfo, row, reached, cell));
+        const walked = await walkCell(page, testInfo, row, reached, cell);
+        closed = walked.walk === 'closed';
+        cells.push(walked);
       } finally {
         page.setDefaultTimeout(30_000);
       }
