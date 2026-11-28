@@ -8,6 +8,9 @@
 //   --list                    print the row counts read from src (add --rows for every row id)
 //   --join --results <dir>    read the results the walk wrote (e2e/ring-census.spec.ts) and print
 //                             rows present: N of M, the red stops, and everything left over
+//   --join ... --close        also read scripts/ring-census-ledger.json and exit 1 (RESULT: FAIL)
+//                             on a missing row with no reason and no disambiguation, a red id with
+//                             no route, or a stale or malformed ledger entry; prints AC-8:
 //   --self-test               run the fixtures at the end of this file; prints SELF-TEST PASS
 //
 // THE ROWS (static rows count in M; dynamic rows are counted apart, never dropped):
@@ -38,7 +41,7 @@
 //       narrowing tokens are all in the stop's class list. One row: credited. More: ambiguous.
 //   (3) checkbox: the checkbox rows whose key is the stop's aria-label, id or name.
 // A red line is printed per failed rule per credited row id; a stop that credited no row uses the
-// id <surface id>|<masked label>.
+// unmatched id <surface id>|<tag> <first 4 class tokens> (masked like every string from the page).
 //
 // PRIVACY. The walk masks every string it takes from the page before it leaves the browser; this
 // script masks every string of every results file AGAIN before it prints a line (a token holding
@@ -285,6 +288,8 @@ function listLines({ rows, dynamic }, { withRows = false } = {}) {
 
 const stopName = (surface, stop, cell) => `${surface}#${stop.n}@${cell}`;
 const labelOf = (stop) => collapse(stop.ariaLabel || stop.text || '');
+/** The id of a stop that credited no row: <surface id>|<tag> <first 4 class tokens>. */
+const unmatchedId = (surface, stop) => `${surface}|${[stop.tag ?? '?', ...(stop.classes ?? []).slice(0, 4)].join(' ')}`;
 
 /** Read every results file of a folder (already parsed objects are accepted by joinResults too). */
 function readResults(dir) {
@@ -318,6 +323,7 @@ export function joinResults(list, rawSurfaces) {
   const stopLines = new Map(); // "surface|label|rule" -> { cells, sample }
   let stopsMeasured = 0;
   let msTotal = 0;
+  const stopNames = new Set();
 
   for (const surface of surfaces) {
     const id = String(surface.id ?? '?');
@@ -334,6 +340,7 @@ export function joinResults(list, rawSurfaces) {
       for (const stop of cell.stops ?? []) {
         stopsMeasured += 1;
         const name = stopName(id, stop, cell.cell);
+        stopNames.add(name);
         const classes = new Set(stop.ringHostClasses ?? stop.classes ?? []);
         const ownClasses = new Set(stop.classes ?? []);
         const credited = [];
@@ -370,7 +377,10 @@ export function joinResults(list, rawSurfaces) {
         }
 
         // (5) red lines: one per failed rule per credited row id, or the unmatched id.
-        const ids = credited.length > 0 ? credited : [`${id}|${label || '(no label)'}`];
+        // The unmatched id is built from the stop's tag and first class tokens, never its words: a
+        // label can carry today's date or a seeded name, and a route keyed by it would go stale
+        // (and read unrouted) on the next day's run. The words stay on the unmatched: and stop: lines.
+        const ids = credited.length > 0 ? credited : [unmatchedId(id, stop)];
         for (const failure of stop.failures ?? []) {
           // Rule 10's G2 covers standalone text controls only: an icon-only control (a kebab, a
           // close X) and a link inside a sentence are named and not held to it.
@@ -378,11 +388,16 @@ export function joinResults(list, rawSurfaces) {
             g2Skipped.push(`g2-skipped: ${name} ${stop.textInk === false ? 'icon-only' : 'in-prose'}`);
             continue;
           }
-          for (const rowId of ids) red.set(`${rowId} ${failure.rule} ${cell.cell}`, { id: rowId, rule: failure.rule, cell: cell.cell });
-          const key = `${id}|${stop.tag}|${label}|${failure.rule}`;
-          const entry = stopLines.get(key) ?? { surface: id, tag: stop.tag, label, rule: failure.rule, cells: [], sample: stop, first: name };
-          entry.cells.push(cell.cell);
-          stopLines.set(key, entry);
+          for (const rowId of ids) {
+            red.set(`${rowId} ${failure.rule} ${cell.cell}`, { id: rowId, rule: failure.rule, cell: cell.cell });
+            // One detail line per red id and rule: how many stops, where, and one stop's numbers.
+            const key = `${rowId} ${failure.rule}`;
+            const entry = stopLines.get(key) ?? { id: rowId, rule: failure.rule, count: 0, surfaces: new Set(), cells: new Set(), sample: stop, label, first: name };
+            entry.count += 1;
+            entry.surfaces.add(id);
+            entry.cells.add(cell.cell);
+            stopLines.set(key, entry);
+          }
         }
       }
     }
@@ -394,7 +409,11 @@ export function joinResults(list, rawSurfaces) {
   lines.push(`stops measured: ${stopsMeasured} on ${surfaces.length} surfaces in ${msTotal} ms${stopsMeasured > 0 ? ` (${Math.round(msTotal / stopsMeasured)} ms per stop, reaches included)` : ''}`);
   lines.push(...walkLines);
   for (const entry of red.values()) lines.push(`red: ${entry.id} ${entry.rule} ${entry.cell}`);
-  for (const entry of stopLines.values()) lines.push(`stop: ${entry.first} ${entry.rule} in ${[...new Set(entry.cells)].length} cells | ${entry.tag} "${entry.label}" | ${numbersOf(entry.sample)}`);
+  for (const entry of stopLines.values()) {
+    const surfacesHit = [...entry.surfaces];
+    const where = surfacesHit.length > 8 ? `${surfacesHit.slice(0, 8).join(',')} +${surfacesHit.length - 8} more` : surfacesHit.join(',');
+    lines.push(`stop: ${entry.id} ${entry.rule} | ${entry.count} stops on ${where} in ${entry.cells.size} cells | e.g. ${entry.first} ${entry.sample.tag} "${entry.label.slice(0, 40)}" | ${numbersOf(entry.sample)}`);
+  }
   lines.push(...g2Skipped);
   lines.push(...unreached);
   for (const [line, count] of unmatched) lines.push(count > 1 ? `${line} (x${count})` : line);
@@ -408,7 +427,7 @@ export function joinResults(list, rawSurfaces) {
   }
   for (const rowId of missing) lines.push(`missing: ${rowId}`);
   lines.push(...dynamicLines(list));
-  return { lines, present, missing, red: [...red.values()], ambiguous, staticRows };
+  return { lines, present, missing, red: [...red.values()], ambiguous, staticRows, stops: stopNames };
 }
 
 /** The numbers of one stop, for a stop: line. */
@@ -418,6 +437,121 @@ function numbersOf(stop) {
   const i = stop.inkToRing;
   const clip = stop.clippedBy ? `${String(stop.clippedBy.by).slice(0, 70)} ${JSON.stringify(stop.clippedBy.over)}` : 'null';
   return `radius ${stop.radius} ringRadius ${stop.ringRadius} ratio ${stop.ratio} bandRatio ${stop.bandRatio} inkToRing L${i?.left} R${i?.right} clippedBy ${clip}`;
+}
+
+// ---------- the close check ----------
+
+// DECISION Phase 89.6-45 (close): --close fails on an unexplained missing row or an unrouted red stop OVER a presence-only count — nothing exits the census into thin air (R10); a route must name a scheduled plan or phase or carry the owner's dated words. Changing this is a decision, not a cleanup.
+//
+// The ledger (scripts/ring-census-ledger.json) has three maps, each keyed by an id this script prints:
+//   reasons          a row no non-writing reach can render: "owner YYYY-MM-DD: ...", "Phase N: ...",
+//                    or "89.6-NN: stage <state> for <row>" (NN is never 46: plan 46 stages nothing)
+//   disambiguations  a row missing only because its stop was ambiguous: the ONE measured stop that
+//                    is its own, "<surface id>#<n>@<cell id>", among that stop's ambiguous
+//                    candidates, and named by no other row (it then counts as present)
+//   routed           a red id: "89.6-NN: ...", "Phase N: ..." or "owner YYYY-MM-DD: ..."; a route to
+//                    plan 46 is one of the route forms below
+const OWNER_WORDS = /^owner \d{4}-\d{2}-\d{2}: \S/;
+const PHASE_WORDS = /^Phase \d+(?:\.\d+)*: \S/;
+const PLAN_WORDS = /^89\.6-(\d+): \S/;
+const STAGE_WORDS = /^89\.6-(\d+): stage \S.* for \S/;
+const STOP_NAME = /^\S.*#\d+@\S+$/;
+const ROW_ID = /^src\/[^|]+\|(?:ring|button|checkbox)\|/;
+const PLAN_46_ROUTES = [
+  /^89\.6-46: G1 radius at \S+$/,
+  /^89\.6-46: G4 inset at \S+$/,
+  /^89\.6-46: BP-5 scroll padding at \S+$/,
+  /^89\.6-46: G2 side room at \S+$/,
+  /^89\.6-46: house ring at \S+$/,
+  /^89\.6-46: checkbox browser ring at \S+$/,
+  /^89\.6-46: contrast floor (?:ratio|band-ratio) \S+ \S+ at \S+$/,
+  /^89\.6-46: owner look item — \S/,
+];
+
+const validReason = (reason) => {
+  if (typeof reason !== 'string' || reason.startsWith('89.6-46:')) return false;
+  if (OWNER_WORDS.test(reason) || PHASE_WORDS.test(reason)) return true;
+  const stage = reason.match(STAGE_WORDS);
+  return stage !== null && stage[1] !== '46';
+};
+const validRoute = (route) => {
+  if (typeof route !== 'string') return false;
+  if (route.startsWith('89.6-46:')) return PLAN_46_ROUTES.some((form) => form.test(route));
+  return PLAN_WORDS.test(route) || PHASE_WORDS.test(route) || OWNER_WORDS.test(route);
+};
+
+/** The close check over one join and one ledger: its lines, and whether every gap is explained. */
+export function closeCheck(joined, ledger) {
+  const problems = [];
+  const reasons = ledger.reasons ?? {};
+  const routed = ledger.routed ?? {};
+  const disambiguations = ledger.disambiguations ?? {};
+  const staticIds = new Set(joined.staticRows.map((row) => row.id));
+  const candidatesOf = new Map();
+  for (const entry of joined.ambiguous) {
+    const set = candidatesOf.get(entry.stop) ?? new Set();
+    for (const id of entry.ids) set.add(id);
+    candidatesOf.set(entry.stop, set);
+  }
+
+  // Disambiguations: one measured stop credits one row.
+  const namedBy = new Map();
+  for (const [row, stopNamed] of Object.entries(disambiguations)) {
+    const rows = namedBy.get(stopNamed) ?? [];
+    rows.push(row);
+    namedBy.set(stopNamed, rows);
+  }
+  const disambiguated = new Set();
+  for (const [row, stopNamed] of Object.entries(disambiguations)) {
+    if (!staticIds.has(row)) problems.push(`a disambiguation names a row the list no longer produces: ${row}`);
+    else if (joined.present.has(row)) problems.push(`a stale disambiguation: the row is credited by its own match: ${row}`);
+    else if (typeof stopNamed !== 'string' || !STOP_NAME.test(stopNamed)) problems.push(`a disambiguation is not <surface id>#<n>@<cell id>: ${row}`);
+    else if (!joined.stops.has(stopNamed)) problems.push(`a disambiguation names a stop the walk did not measure (${stopNamed}): ${row}`);
+    else if (!(candidatesOf.get(stopNamed)?.has(row) ?? false)) problems.push(`a disambiguation names a stop (${stopNamed}) whose ambiguous candidates do not include the row: ${row}`);
+    else if ((namedBy.get(stopNamed) ?? []).length > 1) problems.push(`two rows name one stop (${stopNamed}); one stop credits one row: ${row}`);
+    else disambiguated.add(row);
+  }
+
+  // Reasons.
+  for (const [row, reason] of Object.entries(reasons)) {
+    if (!staticIds.has(row)) problems.push(`a reason names a row the list no longer produces: ${row}`);
+    else if (joined.present.has(row)) problems.push(`a stale reason: the row is credited by its own match: ${row}`);
+    else if (!validReason(reason)) problems.push(`a reason is not in the grammar (owner YYYY-MM-DD: , Phase N: , or 89.6-NN: stage <state> for <row>, never 89.6-46): ${row}`);
+  }
+
+  // Missing rows.
+  const stillMissing = joined.missing.filter((row) => !disambiguated.has(row));
+  for (const row of stillMissing) {
+    if (!(row in reasons)) problems.push(`a missing row with no reason and no disambiguation: ${row}`);
+  }
+
+  // Red stops and their routes.
+  const redIds = new Set(joined.red.map((entry) => entry.id));
+  const unrouted = new Set();
+  for (const entry of joined.red) {
+    if (entry.rule === 'walk-cap') problems.push(`a walk hit the Tab cap (a census-spec defect, fixed in the spec, never routed): ${entry.id} ${entry.cell}`);
+    else if (!(entry.id in routed)) unrouted.add(entry.id);
+  }
+  for (const id of unrouted) problems.push(`a red id with no route: ${id}`);
+  for (const [key, route] of Object.entries(routed)) {
+    if (!validRoute(route)) problems.push(`a route does not name a scheduled plan or phase or the owner's dated words, or is not a plan 46 route form: ${key}`);
+    if (ROW_ID.test(key) && !staticIds.has(key)) problems.push(`a route names a row the list no longer produces: ${key}`);
+    else if (!redIds.has(key)) problems.push(`a stale route: its stops are no longer red: ${key}`);
+  }
+
+  const total = joined.staticRows.length;
+  const present = total - stillMissing.length;
+  const lines = problems.map((problem) => `close: ${problem}`);
+  lines.push(`rows present: ${present} of ${total}`);
+  const notOwner = stillMissing.filter((row) => !(typeof reasons[row] === 'string' && reasons[row].startsWith('owner ')));
+  if (present === total || notOwner.length === 0) lines.push('AC-8: met');
+  else {
+    const prefixes = [...new Set(notOwner.map((row) => (typeof reasons[row] === 'string' ? reasons[row].split(':')[0] : 'no reason')))].sort();
+    lines.push(`AC-8: open — ${notOwner.length} rows (${prefixes.join(', ')})`);
+  }
+  lines.push(`close: ${problems.length} problems (${stillMissing.filter((row) => !(row in reasons)).length} missing rows unexplained, ${unrouted.size} red ids unrouted)`);
+  lines.push(problems.length === 0 ? 'RESULT: PASS' : 'RESULT: FAIL');
+  return { pass: problems.length === 0, lines };
 }
 
 // ---------- the self-test ----------
@@ -499,7 +633,7 @@ function selfTest() {
   check(
     'the join: red lines',
     joinResults(list, surfaceOf(redStops)).lines.filter((line) => line.startsWith('red:')),
-    ['red: src/app/a.js|ring|focus-visible:focus-ring rounded-sm underline G1-radius 320x568-dark-200', 'red: R17|Nobody lists me cut 320x568-dark-200'],
+    ['red: src/app/a.js|ring|focus-visible:focus-ring rounded-sm underline G1-radius 320x568-dark-200', 'red: R17|a text-sm cut 320x568-dark-200'],
   );
   check(
     'the join: an unreached surface',
@@ -558,11 +692,12 @@ function selfTest() {
     [
       'unmatched: R17 select Role for [masked] x',
       'unmatched: R17 a [masked] y',
-      'red: R17|Role for [masked] cut 320x568-dark-200',
-      'red: R17|[masked] G1-radius 320x568-dark-200',
+      'red: R17|select x cut 320x568-dark-200',
+      'red: R17|a y G1-radius 320x568-dark-200',
     ],
   );
-  check('rule (6): the ids the close check reads', rawJoin.red.map((entry) => entry.id), ['R17|Role for [masked]', 'R17|[masked]']);
+  check('rule (6): a class token is masked in the unmatched id', joinResults(cancels, surfaceOf([stop(1, { tag: 'a', classes: ['a@b.co'], text: 'x', failures: [{ rule: 'cut', message: 'm' }] })])).red.map((entry) => entry.id), ['R17|a [masked]']);
+  check('rule (6): the ids the close check reads', rawJoin.red.map((entry) => entry.id), ['R17|select x', 'R17|a y']);
 
   // G2 covers standalone text controls only.
   const g2 = [{ rule: 'G2', message: 'm' }];
@@ -577,8 +712,58 @@ function selfTest() {
   check(
     'G2: icon-only and in-prose stops are skipped, a standalone text stop is red',
     [...linesOf(g2Join.lines, 'g2-skipped:'), ...linesOf(g2Join.lines, 'red:')],
-    ['g2-skipped: R17#1@320x568-dark-200 icon-only', 'g2-skipped: R17#2@320x568-dark-200 in-prose', 'red: R17|Remove G2 320x568-dark-200'],
+    ['g2-skipped: R17#1@320x568-dark-200 icon-only', 'g2-skipped: R17#2@320x568-dark-200 in-prose', 'red: R17|button text-sm G2 320x568-dark-200'],
   );
+
+  // ---- Task 3: the close check ----
+  const closeOf = (rowList, surfaces, ledger) => {
+    const result = closeCheck(joinResults(rowList, surfaces), { reasons: {}, routed: {}, disambiguations: {}, ...ledger });
+    return { pass: result.pass, lines: result.lines };
+  };
+  const verdict = (result) => (result.pass ? 'PASS' : 'FAIL');
+  const C1 = 'src/app/c1.js|button|Cancel';
+  const C2 = 'src/app/c2.js|button|Cancel';
+  const CANCEL_STOP = 'R17#1@320x568-dark-200';
+  const OWNER = 'owner 2026-11-23: one Cancel is enough';
+  check('(i) close: two missing Cancel rows, nothing in the ledger', verdict(closeOf(cancels, cancelStops, {})), 'FAIL');
+  check('(ii) close: a free-text reason', verdict(closeOf(cancels, cancelStops, { reasons: { [C1]: 'because', [C2]: 'because' } })), 'FAIL');
+  const three = closeOf(cancels, cancelStops, { disambiguations: { [C1]: CANCEL_STOP }, reasons: { [C2]: OWNER } });
+  check('(iii) close: one row disambiguated, one in the owner words', [verdict(three), ...three.lines.filter((line) => /^(rows present|AC-8|RESULT):/.test(line))], ['PASS', 'rows present: 1 of 2', 'AC-8: met', 'RESULT: PASS']);
+  check('(iv) close: two rows name one stop', verdict(closeOf(cancels, cancelStops, { disambiguations: { [C1]: CANCEL_STOP, [C2]: CANCEL_STOP } })), 'FAIL');
+  check('(ix) close: a reason handed to plan 46', verdict(closeOf(cancels, cancelStops, { disambiguations: { [C1]: CANCEL_STOP }, reasons: { [C2]: '89.6-46: stage the second dialog for Cancel' } })), 'FAIL');
+  const ten = closeOf(cancels, cancelStops, { disambiguations: { [C1]: CANCEL_STOP }, reasons: { [C2]: 'Phase 91: the second dialog opens only after a write' } });
+  check('(x) close: a Phase reason passes and leaves AC-8 open', [verdict(ten), ...ten.lines.filter((line) => line.startsWith('AC-8:'))], ['PASS', 'AC-8: open — 1 rows (Phase 91)']);
+  const staged = closeOf(cancels, cancelStops, { disambiguations: { [C1]: CANCEL_STOP }, reasons: { [C2]: '89.6-48: stage the second dialog for Cancel' } });
+  check('close: a staging reason naming another plan passes and leaves AC-8 open', [verdict(staged), ...staged.lines.filter((line) => line.startsWith('AC-8:'))], ['PASS', 'AC-8: open — 1 rows (89.6-48)']);
+  check('close: a disambiguation that is not a stop name', verdict(closeOf(cancels, cancelStops, { disambiguations: { [C1]: 'the first Cancel' }, reasons: { [C2]: OWNER } })), 'FAIL');
+  check('close: a disambiguation naming a stop the walk never measured', verdict(closeOf(cancels, cancelStops, { disambiguations: { [C1]: 'R17#9@320x568-dark-200' }, reasons: { [C2]: OWNER } })), 'FAIL');
+  const withSave = extractRows([file('src/app/c1.js', 'export const A = () => <Button>Cancel</Button>;'), file('src/app/c2.js', 'export const B = () => <Button>Cancel</Button>;'), file('src/app/s.js', 'export const S = () => <Button>Save</Button>;')], variants);
+  check(
+    'close: a disambiguation naming a stop that was never a candidate for that row',
+    verdict(closeOf(withSave, cancelStops, { disambiguations: { [C1]: CANCEL_STOP, 'src/app/s.js|button|Save': CANCEL_STOP }, reasons: { [C2]: OWNER } })),
+    'FAIL',
+  );
+  // The clean fixture: every row present, nothing red.
+  const clean = closeOf(list, surfaceOf(FIXTURE_STOPS), {});
+  check('close: the clean fixture', [verdict(clean), ...clean.lines.filter((line) => /^(rows present|AC-8|RESULT):/.test(line))], ['PASS', 'rows present: 4 of 4', 'AC-8: met', 'RESULT: PASS']);
+  check('close: a reason for a row its own match credits is stale', verdict(closeOf(list, surfaceOf(FIXTURE_STOPS), { reasons: { 'src/app/a.js|button|Save': OWNER } })), 'FAIL');
+  check('close: a disambiguation for a row its own match credits is stale', verdict(closeOf(list, surfaceOf(FIXTURE_STOPS), { disambiguations: { 'src/app/a.js|button|Save': 'R17#3@320x568-dark-200' } })), 'FAIL');
+  check('close: a ledger key for a row the list no longer produces', verdict(closeOf(list, surfaceOf(FIXTURE_STOPS), { reasons: { 'src/app/gone.js|button|Gone': OWNER } })), 'FAIL');
+  // Red stops and their routes.
+  const RING_A = 'src/app/a.js|ring|focus-visible:focus-ring rounded-sm underline';
+  const redRow = surfaceOf(FIXTURE_STOPS.map((s) => (s.n === 1 ? { ...s, failures: [{ rule: 'G1-radius', message: 'm' }] } : s)));
+  check('close: a red row with no route', verdict(closeOf(list, redRow, {})), 'FAIL');
+  check('close: a red row routed by name', verdict(closeOf(list, redRow, { routed: { [RING_A]: '89.6-46: G1 radius at src/app/a.js' } })), 'PASS');
+  check('close: a route that names nobody', verdict(closeOf(list, redRow, { routed: { [RING_A]: 'accepted' } })), 'FAIL');
+  check('close: a plan 46 route outside the route forms', verdict(closeOf(list, redRow, { routed: { [RING_A]: '89.6-46: tidy it up at src/app/a.js' } })), 'FAIL');
+  check('close: a route to a phase', verdict(closeOf(list, redRow, { routed: { [RING_A]: 'Phase 91: the ring rule for this control' } })), 'PASS');
+  check('close: a route whose row is no longer red is stale', verdict(closeOf(list, surfaceOf(FIXTURE_STOPS), { routed: { [RING_A]: '89.6-46: G1 radius at src/app/a.js' } })), 'FAIL');
+  const capped = [{ id: 'R17', ms: 1, cells: [{ cell: '320x568-dark-200', walk: 'walk-cap', stops: FIXTURE_STOPS }] }];
+  check('close: a walk that hit the cap is never routed', verdict(closeOf(list, capped, { routed: { 'R17|walk': '89.6-46: house ring at src/app/a.js' } })), 'FAIL');
+  const exampleStops = (failures) => surfaceOf([...FIXTURE_STOPS.filter((s) => s.n !== 5), stop(5, { tag: 'a', classes: ['text-sm'], text: 'Example label', failures })]);
+  const exampleRoute = { routed: { 'R17|a text-sm': '89.6-46: G1 radius at src/example.js' } };
+  check('close: a red unmatched stop routed by its unmatched id', verdict(closeOf(list, exampleStops([{ rule: 'G1-radius', message: 'm' }]), exampleRoute)), 'PASS');
+  check('close: the same route once the stop is no longer red is stale', verdict(closeOf(list, exampleStops([]), exampleRoute)), 'FAIL');
 
   check('the mask: an address', mask('Role for a@b.co'), 'Role for [masked]');
   check('the mask: a spaced number', mask('+1 202 555 0123'), '[masked]');
@@ -613,9 +798,14 @@ function main(argv) {
     }
     const joined = joinResults(listTree(), readResults(path.resolve(dir)));
     for (const line of joined.lines) console.log(line);
-    return 0;
+    if (!has('--close')) return 0;
+    const ledgerPath = path.resolve(valueOf('--ledger') ?? path.join(ROOT, 'scripts', 'ring-census-ledger.json'));
+    const ledger = JSON.parse(fs.readFileSync(ledgerPath, 'utf8'));
+    const closed = closeCheck(joined, ledger);
+    for (const line of closed.lines) console.log(line);
+    return closed.pass ? 0 : 1;
   }
-  console.error('usage: ring-census.mjs --list [--rows] | --join --results <dir> | --self-test');
+  console.error('usage: ring-census.mjs --list [--rows] | --join --results <dir> [--close [--ledger <file>]] | --self-test');
   return 2;
 }
 

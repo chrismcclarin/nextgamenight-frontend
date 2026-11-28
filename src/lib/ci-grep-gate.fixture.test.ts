@@ -1875,7 +1875,8 @@ describe('Phase 89.6-45 — the ring census runs only on its dispatch input, in 
       '<the floor line>',
       'fl=$?',
       'set -e',
-      'node scripts/ring-census.mjs --join --results test-results/ring-census/results',
+      // AMENDED Phase 89.6-45 (Task 3): the join runs with --close, so an unexplained missing row or an unrouted red stop fails the step.
+      'node scripts/ring-census.mjs --join --results test-results/ring-census/results --close',
       'test "$pw" -eq 0 && test "$fl" -eq 0',
     ]);
     // The floor equals the census test count (one test per surface row and census-only state, zero

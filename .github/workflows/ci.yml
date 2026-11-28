@@ -784,7 +784,7 @@ jobs:
           node scripts/gate-c-executed-floor.mjs playwright-results-ring-census.json --spec e2e/ring-census.spec.ts --project journeys --floor 116
           fl=$?
           set -e
-          node scripts/ring-census.mjs --join --results test-results/ring-census/results
+          node scripts/ring-census.mjs --join --results test-results/ring-census/results --close
           test "$pw" -eq 0 && test "$fl" -eq 0
 
       # Phase 88.3-cr, CR-09: the pinned `--project=phone` above is what makes Gate C
