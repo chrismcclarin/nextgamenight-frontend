@@ -17,6 +17,17 @@ import type { SurfaceRow, SweepCell } from './index';
 // answered read: never typed into a field, never sent anywhere.
 const LONG_EMAIL = 'grandmasterboardgamecollective.weekendwarriors@example.com';
 
+// Decision D58 (89.6-47): the header's display-name line, staged. The line draws the chosen name
+// and the session's own name; for a password login the session's name is the account's address,
+// one unbreakable word. BOTH halves are answered in the browser here, so the line the sweep reads
+// never holds the signed-in session's own name or address (a failed read prints its words into the
+// CI log): the chosen name rides the staged self read, the session name the staged session read.
+// The line is located by its exact staged text, so if either staging did not take, the read finds
+// nothing and prints only these words.
+const STAGED_USERNAME = 'E2E staged name';
+const STAGED_SESSION_NAME = 'stagedsessionname.onelongunbrokenword.forthedisplaynameline@example.com';
+const STAGED_DISPLAY_LINE = `Display name: ${STAGED_USERNAME} (from Google: ${STAGED_SESSION_NAME})`;
+
 // The owned-games read, answered in the browser: game rows as the page reads them (id, name, year,
 // picture), one long title and one short.
 const OWNED_GAMES = [
@@ -60,7 +71,7 @@ async function expectPart(part: Locator, cell: SweepCell, tag: string): Promise<
 // e2e/support/largeTextSurfaces/profileA.ts ("const isSelfRead = (url: URL): boolean =>")
 const isSelfRead = (url: URL): boolean => /\/users\/[^/]+$/.test(url.pathname);
 const selfRouted = new WeakSet<Page>();
-async function stageSelfRead(page: Page): Promise<void> {
+async function stageSelfRead(page: Page, more: Record<string, unknown> = {}): Promise<void> {
   if (selfRouted.has(page)) return;
   selfRouted.add(page);
   await page.route(isSelfRead, async (route) => {
@@ -72,8 +83,32 @@ async function stageSelfRead(page: Page): Promise<void> {
     url.searchParams.delete('timezone');
     const response = await scrubbedFetch(route, { url: url.toString() });
     const body = (await response.json().catch(() => null)) as unknown;
-    const json = body && typeof body === 'object' && !Array.isArray(body) ? { ...(body as object), email: LONG_EMAIL } : body;
+    const json = body && typeof body === 'object' && !Array.isArray(body) ? { ...(body as object), email: LONG_EMAIL, ...more } : body;
     await route.fulfill({ response, json });
+  });
+}
+
+// The session read (/api/auth/me, fetched by the root UserProvider) is fetched through scrubbedFetch
+// and answered with the staged session name; every other field is left as it came and nothing of
+// the body is read, kept or printed. GET only; an answer that is not a JSON object (204, signed
+// out) is passed on unchanged. Registered once per page, before the navigation.
+const isSessionRead = (url: URL): boolean => url.pathname === '/api/auth/me';
+const sessionRouted = new WeakSet<Page>();
+async function stageSessionName(page: Page): Promise<void> {
+  if (sessionRouted.has(page)) return;
+  sessionRouted.add(page);
+  await page.route(isSessionRead, async (route) => {
+    if (route.request().method() !== 'GET') {
+      await route.fallback();
+      return;
+    }
+    const response = await scrubbedFetch(route);
+    const body = (await response.json().catch(() => null)) as unknown;
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      await route.fulfill({ response });
+      return;
+    }
+    await route.fulfill({ response, json: { ...(body as object), name: STAGED_SESSION_NAME } });
   });
 }
 
@@ -165,10 +200,13 @@ async function busyRemoveProblems(page: Page, tag: string): Promise<string[]> {
 // which would hide the busy Remove's own read behind it.
 const levelProblems = new WeakMap<Page, string[]>();
 const reachRest: SurfaceRow['reach'] = async (page) => {
-  await stageSelfRead(page);
+  await stageSelfRead(page, { username: STAGED_USERNAME });
+  await stageSessionName(page);
   await page.goto('/userProfile');
   await page.getByRole('heading', { level: 2, name: 'Timezone', exact: true }).waitFor({ state: 'visible', timeout: 15_000 });
   await page.getByText(LONG_EMAIL, { exact: true }).first().waitFor({ state: 'visible', timeout: 15_000 });
+  // D58: the staged display-name line, both halves staged (see STAGED_DISPLAY_LINE).
+  await page.getByText(STAGED_DISPLAY_LINE, { exact: true }).waitFor({ state: 'visible', timeout: 15_000 });
   await page.getByRole('button', { name: 'Remove Catan', exact: true }).waitFor({ state: 'visible', timeout: 15_000 });
   await expectNormalText(page, 'R16-rest');
   const problems: string[] = [];
@@ -198,6 +236,8 @@ const reachRest: SurfaceRow['reach'] = async (page) => {
   return { root };
 };
 
+// AMENDED Phase 89.6-47 (D58): the header display-name line is read too, right after the address
+// line, with BOTH of its names staged in the browser (STAGED_DISPLAY_LINE above).
 // R16-rest extras, every cell: (a) the header address line, (b) the Google Calendar zone of the header
 // card, (c) the address section, (d) the Theme card, (e) the Timezone card, (f) the Tutorial card and
 // (g) the Danger Zone section, each read with the cell's checks; then the pencil box, and at 200% its
@@ -210,6 +250,7 @@ const restExtras: NonNullable<SurfaceRow['extras']> = async (page: Page, cell: S
   const problems: string[] = [...(levelProblems.get(page) ?? [])];
   const parts: Array<[string, Locator]> = [
     ['the header address line', page.getByText(LONG_EMAIL, { exact: true }).first()],
+    ['the header display-name line', page.getByText(STAGED_DISPLAY_LINE, { exact: true })],
     ['the Google Calendar zone', page.getByRole('heading', { level: 2, name: 'Google Calendar Integration', exact: true }).locator('xpath=ancestor::div[3]')],
     ['the address section', page.locator('section.card').filter({ hasText: 'The address we use now' })],
     ['the Theme card', cardWith(page, 'Theme')],

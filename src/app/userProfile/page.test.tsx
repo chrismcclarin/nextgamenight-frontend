@@ -7788,6 +7788,22 @@ describe('Phase 89.6-27 — Profile part 2 at large text', () => {
     for (const clip of ['truncate', 'text-ellipsis', 'whitespace-nowrap', 'overflow-hidden', 'line-clamp-1']) expect(classesOf(line)).not.toContain(clip);
   });
 
+  // Decision D58 (89.6-47): the display-name line under the address takes the address line's break
+  // treatment. For a password login the session's name is the account's address, one unbreakable
+  // word; without the class it ran past the card at large text. The rendered half (a staged long
+  // name, never the session's own) is the sweep's R16-rest row.
+  // DECISION Phase 89.6-47 (D58, display-name-breaks) above the line.
+  it('89.6-47 D58: the header display-name line carries bb-breakable and no clip utility', async () => {
+    renderProfile({ username: 'Chosen name' });
+    await screen.findByRole('heading', { level: 1, name: 'Chosen name' });
+    const line = screen.getByText('Display name: Chosen name (from Google: Self)');
+    expect(line.tagName).toBe('P');
+    expect(classesOf(line)).toContain('bb-breakable');
+    for (const clip of ['truncate', 'text-ellipsis', 'whitespace-nowrap', 'overflow-hidden', 'line-clamp-1']) expect(classesOf(line)).not.toContain(clip);
+    // Its resting classes stand: the break class is added, nothing is replaced.
+    for (const token of ['text-sm', 'text-content-muted', 'mt-1']) expect(classesOf(line)).toContain(token);
+  });
+
   // Owner pick O-M4 = Fixed+ (2026-11-22): The box stays 44px, and the icon inside grows with the
   // text up to 32px. Class tokens only here: jsdom drops a min() font size set as a style, so the
   // glyph size is held by the page source (two iconTextSize calls) and read in a real browser by

@@ -2881,8 +2881,18 @@ function Profile(){
                                         return addr && !isSyntheticAddress(addr) ? addr : NO_ADDRESS_ON_FILE;
                                     })()}
                                 </p>
+                                {/* DECISION Phase 89.6-47 (D58, display-name-breaks): this line takes the address line's break
+                                    treatment (bb-breakable, the DECISION Phase 89.6-27 (email-breaks) marker above), chosen OVER
+                                    leaving it to the base break rule. For a password login the name from the session is the
+                                    account's address, one unbreakable word (433px in a 327px room at 375 wide and 200% text).
+                                    Measured 2026-11-28 with a staged 71-character name: the base rule already wraps it inside
+                                    the room here (327 of 327px at 375 / 200%, 272 of 272px at 320 / 200%, no sideways scroll),
+                                    so nothing a user sees changes today; the class states the treatment at the line and keeps
+                                    it if this column is ever sized by its content (the base rule does not lower a word's
+                                    minimum width, this class does). A short name is unchanged. Removing it is a decision, not
+                                    a cleanup. */}
                                 {userData?.username && userData.username !== user.name && (
-                                    <p className="text-sm text-content-muted mt-1">
+                                    <p className="text-sm text-content-muted mt-1 bb-breakable">
                                         Display name: {userData.username} (from Google: {user.name})
                                     </p>
                                 )}
