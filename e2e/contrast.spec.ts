@@ -2796,9 +2796,12 @@ test.describe('Req 11 Gate C — round 2 pins (88.9 R2), both themes per test', 
       // src/app/components/TimezoneProvider.js ("const TIMEZONE_SAVE_FAILED =").
       // AMENDED Phase 88.9-52 (T1, owner pick Field): the sentence shows under the field, as an alert,
       // and no toast carries it.
+      // AMENDED Phase 89.6-47 (D58, wording): the line sits ABOVE the field since plan 89.6-27
+      // (src/app/userProfile/page.js ("AMENDED Phase 89.6-27 (O-9d): the failure line now sits above the field.")),
+      // so the two messages below say above; the assertions are unchanged.
       const failedLine = page.getByTestId('timezone-save-error');
-      await expect(failedLine, `T1 (${theme}): the failed timezone save showed no line under the Timezone field`).toBeVisible({ timeout: 15_000 });
-      await expect(failedLine, `T1 (${theme}): the line under the Timezone field does not read the timezone sentence`).toHaveText('Failed to save your timezone — please try again.');
+      await expect(failedLine, `T1 (${theme}): the failed timezone save showed no line above the Timezone field`).toBeVisible({ timeout: 15_000 });
+      await expect(failedLine, `T1 (${theme}): the line above the Timezone field does not read the timezone sentence`).toHaveText('Failed to save your timezone — please try again.');
       await expect(failedLine, `T1 (${theme}): the failed-save line is not an alert`).toHaveAttribute('role', 'alert');
       await expect(
         page.locator('[data-sonner-toast]').filter({ hasText: 'Failed to save your timezone' }),
