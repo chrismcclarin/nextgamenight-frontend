@@ -68,6 +68,7 @@ logs
 /playwright-results.json
 /playwright-results-large-text.json
 /playwright-results-large-text-sweep.json
+/playwright-results-ring-census.json
 /playwright-report/
 /playwright/.cache/
 

@@ -9,9 +9,9 @@ import { expectNoApiWrites, holdWrites, settleAnimations, type WriteHold } from 
 import { answerPromptSettings } from './support/largeTextSurfaces/dialogs';
 import { ALL_ROWS, sweepWriteGuard, type SweepHold } from './support/largeTextSurfaces/index';
 import { reachRecurring } from './support/largeTextSurfaces/profileA';
-import { readRingClip, readRingRoom, type RingClip, type SideRoom } from './support/ringGeometry';
+import { measureRow, readRingClip, readRingRoom, type CensusCell, type CensusContext, type CensusRecord, type CensusRow, type RingClip } from './support/ringGeometry';
 import { scrubbedFetch } from './support/scrubbedFetch';
-import { setTextMode, type TextMode } from './support/wordLines';
+import { setTextMode } from './support/wordLines';
 
 // Phase 88.9 plan 66 (X61, owner remarks at round-2 row N22) — keyboard focus rings as NUMBERS.
 //
@@ -418,20 +418,6 @@ async function publish(testInfo: TestInfo, records: RingRecord[], census: Census
 // least 4px (outline rule 10, G1), a standalone text control keeps side room (G2), and no container
 // cuts it (the one clip read). The whole-tree census (every ring string in the tree) is plan 89.6-45.
 
-/** One census row: a control the pick left at risk. */
-interface CensusRow {
-  id: string;
-  /** 'house': held to the house ring. 'checkbox': the browser's own ring, a written exception (pick O-1b c). */
-  kind: 'house' | 'checkbox';
-  /** A standalone text control: G2 asks for room between its words and the ring, left and right. */
-  textControl?: boolean;
-  note?: string;
-  /** The row has no production mount: it is measured at unit level and never reached here (the cite says where). */
-  noConsumer?: string;
-  /** The control draws nothing of its own (a transparent hit zone): its box stands in for its ink. */
-  noInk?: boolean;
-}
-
 const EDGE_ROWS: readonly CensusRow[] = [
   { id: 'E-01', kind: 'house', note: 'the Modal close (every house dialog), read in Customize Group' },
   { id: 'E-02', kind: 'house', note: 'the Share Game QR close: the shared Modal close since plan 89.6-28' },
@@ -510,12 +496,6 @@ function censusRow(rows: readonly CensusRow[], id: string): CensusRow {
   return row;
 }
 
-interface CensusCell {
-  width: number;
-  height: number;
-  mode: TextMode;
-}
-
 // DECISION Phase 89.6-31 (census-cells): the census cells split by project (phone: 320 / 200 and 375 / 100; journeys: 1280) OVER every cell in both projects (each cell measured twice per run, and the 1280 cell under touch emulation). Changing this is a decision, not a cleanup.
 // The project is read by name and the test branches on it; it never skips (the house convention:
 // e2e/profile-look-fixes.spec.ts ("branches on the project name, it never skips")).
@@ -525,146 +505,6 @@ const PHONE_CELLS: readonly CensusCell[] = [
 ];
 const DESKTOP_CELLS: readonly CensusCell[] = [{ width: 1280, height: 800, mode: '100' }];
 const censusCells = (testInfo: TestInfo): readonly CensusCell[] => (testInfo.project.name === 'phone' ? PHONE_CELLS : DESKTOP_CELLS);
-
-interface CensusRecord {
-  row: string;
-  what: string;
-  project: string;
-  theme: 'dark' | 'light';
-  textMode: TextMode;
-  viewport: { width: number; height: number };
-  kind: 'house' | 'checkbox';
-  note?: string;
-  // A house row: the shared reader's numbers, the ring room and the clip read.
-  ringKind?: 'offset' | 'inset';
-  outer?: string;
-  inner?: string;
-  outlineWidth?: number;
-  outlineOffset?: number;
-  bandWidth?: number;
-  reach?: number;
-  bandRatio?: number;
-  ratio?: number;
-  /** The control's smallest corner radius, px. */
-  radius?: number;
-  /** The ring's outer corner: radius + outlineOffset + outlineWidth. */
-  ringRadius?: number;
-  inkToRing?: SideRoom;
-  box?: SideRoom;
-  clippedBy?: RingClip | null;
-  /** The shared reader's throw when the house ring did not resolve. */
-  notHouse?: string;
-  // A checkbox row: the browser's own ring (its computed width and colour are recorded, never judged).
-  outlineStyle?: string;
-  outlineColour?: string;
-  boxShadow?: string;
-}
-
-interface CensusContext {
-  page: Page;
-  testInfo: TestInfo;
-  theme: 'dark' | 'light';
-  cell: CensusCell;
-  census: CensusRecord[];
-}
-
-const two = (n: number): number => Math.round(n * 100) / 100;
-
-// G1: the house corner is at least 4px. G2: 4px of padding plus the ring's 2px offset is 6px of
-// room; 0.5px is subpixel slack (the numbers of e2e/chrome-ring-geometry.spec.ts ("const MIN_SIDE_ROOM = 5.5;")).
-const CENSUS_MIN_RADIUS = 4;
-const CENSUS_MIN_SIDE_ROOM = 5.5;
-
-// DECISION Phase 89.6-31 (census-record): every census row is held to owner pick O-1 B (2026-11-22) plus G1 and a whole ring, and overlap is recorded, never asserted OVER an overlap check — the owner: "There is no issue with B."; a ring cut by its container is the defect. Changing this is a decision, not a cleanup.
-//
-// Focus one census control by keyboard, record it, and hold it to its row's rule. It branches on
-// the row's kind FIRST: the shared reader throws on the browser's own outline, so it never runs
-// for a checkbox except to prove that throw.
-async function measureRow(ctx: CensusContext, row: CensusRow, control: Locator, what = ''): Promise<void> {
-  const { page, testInfo, theme, cell, census } = ctx;
-  const where = `${row.id}${what ? ` ${what}` : ''} (${theme}, ${cell.width} x ${cell.height}, ${cell.mode}% text, ${testInfo.project.name})`;
-  const base = {
-    row: row.id,
-    what,
-    project: testInfo.project.name,
-    theme,
-    textMode: cell.mode,
-    viewport: page.viewportSize() ?? { width: 0, height: 0 },
-    kind: row.kind,
-    ...(row.note ? { note: row.note } : {}),
-  };
-
-  if (row.kind === 'checkbox') {
-    await focusByKeyboard(page, control);
-    await settleAnimations(control);
-    const read = await control.evaluate((el) => {
-      const cs = getComputedStyle(el);
-      return { focusVisible: el.matches(':focus-visible'), outlineStyle: cs.outlineStyle, outlineColour: cs.outlineColor, outlineWidth: cs.outlineWidth, boxShadow: cs.boxShadow };
-    });
-    census.push({ ...base, outlineStyle: read.outlineStyle, outlineColour: `${read.outlineWidth} ${read.outlineColour}`, boxShadow: read.boxShadow });
-    expect.soft(read.focusVisible, `${where}: the checkbox never matched :focus-visible`).toBe(true);
-    expect.soft(read.outlineStyle, `${where}: the checkbox does not draw the browser's own ring (outline-style ${read.outlineStyle})`).toBe('auto');
-    // No house band: neither the outset band (a 2px spread) nor the inset pair (2px and 4px).
-    expect
-      .soft(/\b0px 0px 0px [24]px\b/.test(read.boxShadow), `${where}: the checkbox carries a house band layer (box-shadow: ${read.boxShadow})`)
-      .toBe(false);
-    // The written exception is pinned by the reader itself: it refuses the browser's own outline.
-    await expect(focusRingMeasurement(page, control, where), `${where}: the shared reader read the browser's ring as the house ring`).rejects.toThrow(
-      /the browser's own outline, not the house ring/,
-    );
-    return;
-  }
-
-  let m: RingMeasurement;
-  try {
-    m = await focusRingMeasurement(page, control, where);
-  } catch (error) {
-    const notHouse = error instanceof Error ? error.message : String(error);
-    census.push({ ...base, notHouse });
-    expect.soft(false, `${where}: the house ring is not painted: ${notHouse}`).toBe(true);
-    return;
-  }
-  const room = await readRingRoom(page, control, where, { allowNoInk: row.noInk === true });
-  const clippedBy = await readRingClip(control, m.reach);
-  const ringRadius = room.radius + m.outlineOffset + m.outlineWidth;
-  census.push({
-    ...base,
-    ringKind: m.ringGroundKind,
-    outer: m.outer,
-    inner: m.inner,
-    outlineWidth: m.outlineWidth,
-    outlineOffset: m.outlineOffset,
-    bandWidth: m.bandWidth,
-    reach: m.reach,
-    bandRatio: Math.round(m.bandRatio * 1000) / 1000,
-    ratio: Math.round(m.ratio * 1000) / 1000,
-    radius: two(room.radius),
-    ringRadius: two(ringRadius),
-    inkToRing: { left: two(room.inkToRing.left), right: two(room.inkToRing.right), top: two(room.inkToRing.top), bottom: two(room.inkToRing.bottom) },
-    box: { left: two(room.box.left), right: two(room.box.right), top: two(room.box.top), bottom: two(room.box.bottom) },
-    clippedBy,
-  });
-
-  const ring = describeRing(where, m);
-  const inset = m.ringGroundKind === 'inset';
-  expect.soft(m.outlineWidth, `${where}: the outline is ${m.outlineWidth}px, the house ring 2px. ${ring}`).toBe(2);
-  expect.soft(m.outlineOffset, `${where}: the outline sits at ${m.outlineOffset}px, the house ring ${inset ? -2 : 2}px. ${ring}`).toBe(inset ? -2 : 2);
-  expect.soft(m.bandWidth, `${where}: the inner band is ${m.bandWidth}px, the house ring ${inset ? 4 : 2}px. ${ring}`).toBe(inset ? 4 : 2);
-  expect.soft(m.bandRatio, `${where}: the two bands are not C40-apart. ${ring}`).toBeGreaterThanOrEqual(C40_BAND);
-  expect.soft(m.ratio, `${where}: neither band is 3:1 against the ground and the fill. ${ring}`).toBeGreaterThanOrEqual(3);
-  expect.soft(room.radius, `${where}: G1 the ring corner is ${two(room.radius)}px, under ${CENSUS_MIN_RADIUS} (${room.summary})`).toBeGreaterThanOrEqual(CENSUS_MIN_RADIUS);
-  expect
-    .soft(clippedBy, `${where}: the ring is cut off by ${clippedBy?.by} (per side: ${JSON.stringify(clippedBy?.over)})`)
-    .toBeNull();
-  if (row.textControl) {
-    expect
-      .soft(
-        Math.min(room.inkToRing.left, room.inkToRing.right),
-        `${where}: G2 ink to ring is ${two(room.inkToRing.left)}px left and ${two(room.inkToRing.right)}px right, under 6 (${room.summary})`,
-      )
-      .toBeGreaterThanOrEqual(CENSUS_MIN_SIDE_ROOM);
-  }
-}
 
 // The clip read can fail, and reads only what CSS lets clip (run once, on the open Customize Group
 // dialog): (1) a header that clips at its own edge cuts the close's ring and is named; (2) an

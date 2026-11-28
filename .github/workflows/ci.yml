@@ -27,6 +27,11 @@ on:
         type: boolean
         default: false
         required: false
+      ring-census:
+        description: "Run the whole-tree ring census (plan 89.6-45; plan 89.6-34 close run)"
+        type: boolean
+        default: false
+        required: false
 
 # CodeQL `actions/missing-workflow-permissions` (first scan, 2026-09-08) flagged all three
 # jobs: with no `permissions:` key, every job got the default token, which on a
@@ -357,7 +362,7 @@ jobs:
     # pinned. Remove this pin only after a Playwright upgrade proves the browser install on the
     # image the rolling label then names. Changing this is a decision, not a cleanup.
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ github.event.inputs.large-text-full == 'true' && 90 || 30 }} # a healthy run is ~10 min; a hung step burned an hour once (run 27309008729). AMENDED Phase 89.6-08: 90 only for the full-mode sweep dispatch; every other trigger keeps 30.
+    timeout-minutes: ${{ (github.event.inputs.large-text-full == 'true' || github.event.inputs.ring-census == 'true') && 90 || 30 }} # a healthy run is ~10 min; a hung step burned an hour once (run 27309008729). AMENDED Phase 89.6-08: 90 only for the full-mode sweep dispatch; every other trigger keeps 30. AMENDED Phase 89.6-45: the ring-census dispatch also gets 90.
 
     services:
       postgres:
@@ -713,7 +718,7 @@ jobs:
       # Folding the two invocations back into one, or moving the env var into `env:`, is a
       # decision, not a cleanup. Lockstep-pinned by src/lib/ci-grep-gate.fixture.test.ts
       # ("88.6 R2-H5").
-      # [AMENDED Phase 89.6-05 (R6-step): the journeys and phone invocation leaves out e2e/large-text-blocks.spec.ts by file name; that spec runs once, in the large-text matrix step after this one. The --project allowlist is unchanged. AMENDED Phase 89.6-08: and e2e/large-text-sweep.spec.ts, which runs in the sweep step.]
+      # [AMENDED Phase 89.6-05 (R6-step): the journeys and phone invocation leaves out e2e/large-text-blocks.spec.ts by file name; that spec runs once, in the large-text matrix step after this one. The --project allowlist is unchanged. AMENDED Phase 89.6-08: and e2e/large-text-sweep.spec.ts, which runs in the sweep step. AMENDED Phase 89.6-45: and e2e/ring-census.spec.ts, which runs in the census step.]
       - name: Run Playwright journeys (setup logs in once; all specs in the journeys project reuse storageState)
         env:
           # Auth credentials cross into the runner ONLY via env — never echoed (T-82-11).
@@ -721,7 +726,7 @@ jobs:
           E2E_AUTH0_PASS: ${{ secrets.E2E_AUTH0_PASS }}
         run: |
           PLAYWRIGHT_NO_COPY_PROMPT=1 npx playwright test --project=setup --reporter=github
-          npx playwright test --project=journeys --project=phone --no-deps --grep-invert 'large-text-(blocks|sweep)\.spec\.ts'
+          npx playwright test --project=journeys --project=phone --no-deps --grep-invert 'large-text-(blocks|sweep)\.spec\.ts|ring-census\.spec\.ts'
 
       - name: Large-text matrix — every building block in every cell, run once (SPEC R6)
         # DECISION Phase 89.6-05 (R6-step): the building-block matrix runs once per CI run, in its
@@ -762,6 +767,24 @@ jobs:
           PLAYWRIGHT_JSON_OUTPUT_FILE=playwright-results-large-text-sweep.json npx playwright test --project=journeys --no-deps --output=test-results/large-text-sweep e2e/large-text-sweep.spec.ts
           node scripts/gate-c-executed-floor.mjs playwright-results-large-text-sweep.json --spec e2e/large-text-sweep.spec.ts --project journeys --floor 2
           node scripts/large-text-sweep-coverage.mjs --results test-results/large-text-sweep/results --mode "$LARGE_TEXT_SWEEP_MODE"
+
+      - name: Ring census — every focus stop on every surface row, joined to the tree (SPEC R8, AC-8)
+        # DECISION Phase 89.6-45 (where-it-runs): the census runs on its dispatch input in its own step OVER the PR lane and OVER a nightly schedule — about 40 minutes projected against a 30-minute PR job whose healthy run is about 10; ci.yml has no schedule trigger; the named ring rows of plans 14, 31 and 43 guard every PR and plan 89.6-34's close run dispatches this. Changing this is a decision, not a cleanup.
+        # One failing row (its reach, or the write guard) must not stop the step before the join
+        # prints every other row's result: the test and floor exit codes are kept in two variables
+        # and checked on the last line. Lockstep-pinned by src/lib/ci-grep-gate.fixture.test.ts.
+        if: github.event.inputs.ring-census == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +e
+          PLAYWRIGHT_JSON_OUTPUT_FILE=playwright-results-ring-census.json npx playwright test --project=journeys --no-deps --output=test-results/ring-census e2e/ring-census.spec.ts
+          pw=$?
+          node scripts/gate-c-executed-floor.mjs playwright-results-ring-census.json --spec e2e/ring-census.spec.ts --project journeys --floor 1
+          fl=$?
+          set -e
+          node scripts/ring-census.mjs --join --results test-results/ring-census/results
+          test "$pw" -eq 0 && test "$fl" -eq 0
 
       # Phase 88.3-cr, CR-09: the pinned `--project=phone` above is what makes Gate C
       # RUN, and the lockstep test in `src/lib/ci-grep-gate.fixture.test.ts` is what

@@ -1,0 +1,318 @@
+// The whole-tree ring census, the walk (Phase 89.6-45, SPEC R8, AC-8).
+//
+// WHAT IT MEASURES. Every surface row of the large-text sweep (ALL_ROWS: e2e/support/largeTextSurfaces/index.ts ("export const ALL_ROWS"))
+// is reached once per theme and walked by the Tab key in each census cell. Every focus stop inside
+// the row's root (the dialog box for a dialog row) is measured against the one ring rule by
+// measureRow (e2e/support/ringGeometry.ts ("export async function measureRow(")), with assert off:
+// the record carries the failures, and scripts/ring-census.mjs joins the records to the tree's row
+// list and prints what is red, missing or left over. One red stop therefore never hides the rest
+// of its surface.
+//
+// READ-ONLY. Every test registers the sweep's write guard before it navigates
+// (e2e/support/inFlight.ts ("export async function holdWrites(page: Page") holds every non-GET on
+// every URL, the BFF included), moves focus with the Tab key only, never presses Enter or Space,
+// and ends with expectNoApiWrites.
+//
+// CI ONLY, on the ring-census dispatch input, in its own step (the signed-in rows need the stored
+// sign-in). Results: one JSON file per row under test-results/ring-census/results (or
+// RING_CENSUS_RESULTS), which the step's join reads.
+//
+// PRIVACY. Screenshots, traces and video are off. An input's value is never read. Every string
+// taken from the page (aria-label, id, name, text, each class token) is masked IN the page: a
+// token holding an at sign and any run of seven or more digits become [masked]; the join masks
+// every string again before it prints.
+//
+// DECISION Phase 89.6-45 (census-walk): one test per surface row Tabs through every census cell on one reached page and measures with the geometry spec's measureRow OVER a census spec with its own reader — two readers of one rule drift; Tab only, never Enter or Space, so the walk presses nothing. Changing this is a decision, not a cleanup.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { test, expect, type Locator, type Page, type TestInfo } from '@playwright/test';
+
+import { assertTheme, forceLightMode } from './support/contrast';
+import { expectNoApiWrites, settleAnimations } from './support/inFlight';
+import { ALL_ROWS, FULL_CELLS, applySweepCell, sweepWriteGuard, type SurfaceRow, type SweepCell } from './support/largeTextSurfaces/index';
+import { measureRow, type CensusContext, type CensusRecord } from './support/ringGeometry';
+
+test.use({ screenshot: 'off', trace: 'off', video: 'off' });
+test.describe.configure({ mode: 'parallel' });
+
+const RESULTS_DIR = process.env.RING_CENSUS_RESULTS ?? join('test-results', 'ring-census', 'results');
+const TAB_CAP = 150;
+
+// The census cells, phone first: 320 x 568 at 200% text in dark then light, 375 x 667 at normal
+// text in dark then light, 768 x 1024 at 200% in dark, then the lighter page-zoom cell (SPEC A8).
+const CENSUS_CELL_IDS = ['320x568-dark-200', '320x568-light-200', '375x667-dark-100', '375x667-light-100', '768x1024-dark-200', '215x466-dark-100-zoom'] as const;
+const CENSUS_CELLS: readonly SweepCell[] = CENSUS_CELL_IDS.map((id) => {
+  const found = FULL_CELLS.find((cell) => cell.id === id);
+  if (!found) throw new Error(`the census cell ${id} is not a cell of the sweep's full lane`);
+  return found;
+});
+
+// One reach per theme, as the sweep does it (the theme is an init script the next document reads:
+// e2e/large-text-sweep.spec.ts ("One reached page per theme and kind of text mode")). Inside a
+// theme the 200% cells are walked before the normal-text ones, 320 first: the window then never
+// grows to 768 while the page is at normal text, where the phone menu closes itself
+// (e2e/support/largeTextSurfaces/index.ts ("DECISION Phase 89.6 R15 (O03 flake)")).
+const cellsOf = (theme: 'dark' | 'light'): SweepCell[] => {
+  const mine = CENSUS_CELLS.filter((cell) => cell.theme === theme);
+  return [...mine.filter((cell) => cell.mode === '200'), ...mine.filter((cell) => cell.mode !== '200')];
+};
+
+// Task 1 (the tracer) walks one surface end to end; Task 2 drops this filter.
+const ROWS: readonly SurfaceRow[] = ALL_ROWS.filter((row) => row.id === 'R17');
+
+const firstLine = (error: unknown): string => String(error instanceof Error ? error.message : error).split('\n')[0];
+
+// The Node-side twin of the in-page mask below, for the strings put together here from page reads
+// (a failure sentence, the name of a clipping ancestor). The in-page one cannot be shared: a
+// function passed to the page runs there alone.
+const maskText = (value: string): string =>
+  value
+    .replace(/\+?\(?\d(?:[\s.\-()]*\d){6,}\)?/g, '[masked]')
+    .split(/(\s+)/)
+    .map((part) => (part.includes('@') ? '[masked]' : part))
+    .join('');
+
+interface StopRead {
+  state: 'stop' | 'outside' | 'body' | 'returned';
+  tag?: string;
+  type?: string;
+  role?: string;
+  ariaLabel?: string;
+  id?: string;
+  name?: string;
+  classes?: string[];
+  text?: string;
+  ringHostClasses?: string[];
+  checkbox?: boolean;
+}
+
+interface StopRecord extends Omit<StopRead, 'state' | 'checkbox'> {
+  n: number;
+  kind: 'house' | 'checkbox';
+  failures: { rule: string; message: string }[];
+  radius?: number;
+  ringRadius?: number;
+  ratio?: number;
+  bandRatio?: number;
+  inkToRing?: CensusRecord['inkToRing'];
+  clippedBy?: { by: string; over: unknown } | null;
+  notHouse?: string;
+  outlineStyle?: string;
+  boxShadow?: string;
+}
+
+interface CellWalk {
+  cell: string;
+  walk: 'returned' | 'body' | 'left-dialog' | 'walk-cap';
+  tabs: number;
+  stops: StopRecord[];
+}
+
+/**
+ * Read the element that holds focus, in the page, and tag it so it can be found again: seen (this
+ * walk has been here) and, inside the scope, stop (the element whose ring is measured: the focused
+ * element, or for the peer form the sibling that paints the ring). Both attributes are set on the
+ * live DOM by this test only; no product code carries them.
+ */
+async function readFocus(scope: Locator, walk: string, n: number): Promise<StopRead> {
+  return scope.evaluate(
+    (scopeEl, args) => {
+      const mask = (value: string): string =>
+        value
+          .replace(/\+?\(?\d(?:[\s.\-()]*\d){6,}\)?/g, '[masked]')
+          .split(/(\s+)/)
+          .map((part) => (part.includes('@') ? '[masked]' : part))
+          .join('');
+      const el = document.activeElement;
+      if (!el || el === document.body || el === document.documentElement) return { state: 'body' as const };
+      if (el.getAttribute('data-ring-census-seen') === args.walk) return { state: 'returned' as const };
+      el.setAttribute('data-ring-census-seen', args.walk);
+      if (!scopeEl.contains(el)) return { state: 'outside' as const };
+
+      const classesOf = (target: Element): string[] =>
+        String(target.getAttribute('class') ?? '')
+          .split(/\s+/)
+          .filter(Boolean)
+          .map(mask);
+      // The peer form: the focused element is a peer and a later sibling paints the ring.
+      let host: Element | null = null;
+      if (el.classList.contains('peer')) {
+        for (let sibling = el.nextElementSibling; sibling; sibling = sibling.nextElementSibling) {
+          if (Array.from(sibling.classList).some((token) => token.includes('peer-focus-visible:'))) {
+            host = sibling;
+            break;
+          }
+        }
+      }
+      (host ?? el).setAttribute('data-ring-census-stop', `${args.walk}-${args.n}`);
+      const input = el instanceof HTMLInputElement ? el : null;
+      // The words on the control, never an input's value.
+      const text = el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement ? '' : (el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
+      return {
+        state: 'stop' as const,
+        tag: el.tagName.toLowerCase(),
+        type: mask(el.getAttribute('type') ?? ''),
+        role: mask(el.getAttribute('role') ?? ''),
+        ariaLabel: mask(el.getAttribute('aria-label') ?? ''),
+        id: mask(el.id ?? ''),
+        name: mask(el.getAttribute('name') ?? ''),
+        classes: classesOf(el),
+        text: mask(text),
+        ...(host ? { ringHostClasses: classesOf(host) } : {}),
+        checkbox: input !== null && input.type === 'checkbox' && host === null,
+      };
+    },
+    { walk, n },
+  );
+}
+
+/** Tab through one cell and measure every stop inside the scope. */
+async function walkCell(page: Page, testInfo: TestInfo, row: SurfaceRow, reached: { root: Locator; dialog?: Locator }, cell: SweepCell): Promise<CellWalk> {
+  const scope = reached.dialog ?? reached.root;
+  const walk = cell.id;
+  const census: CensusRecord[] = [];
+  const ctx: CensusContext = { page, testInfo, theme: cell.theme, cell: { width: cell.width, height: cell.height, mode: cell.mode }, census };
+  const stops: StopRecord[] = [];
+  let ended: CellWalk['walk'] = 'walk-cap';
+  let tabs = 0;
+
+  await page.evaluate(() => {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement) active.blur();
+  });
+  for (; tabs < TAB_CAP; ) {
+    await page.keyboard.press('Tab');
+    tabs += 1;
+    const read = await readFocus(scope, walk, stops.length + 1);
+    if (read.state === 'body') {
+      // Focus left the document (or nothing takes focus): the walk is over once it has begun.
+      ended = 'body';
+      break;
+    }
+    if (read.state === 'returned') {
+      ended = 'returned';
+      break;
+    }
+    if (read.state === 'outside') {
+      if (reached.dialog) {
+        ended = 'left-dialog';
+        break;
+      }
+      continue;
+    }
+    const n = stops.length + 1;
+    const { state: _state, checkbox, ...fields } = read;
+    void _state;
+    const kind: StopRecord['kind'] = checkbox ? 'checkbox' : 'house';
+    const control = page.locator(`[data-ring-census-stop="${walk}-${n}"]`);
+    const stop: StopRecord = { n, ...fields, kind, failures: [] };
+    try {
+      // noInk: an empty input or a transparent hit zone draws nothing; its box stands in for its ink.
+      const record = await measureRow(ctx, { id: `${row.id}#${n}`, kind, noInk: true }, control, '', { assert: false });
+      stop.failures = record.failures.map((failure) => ({ rule: failure.rule, message: maskText(failure.message).slice(0, 600) }));
+      stop.radius = record.radius;
+      stop.ringRadius = record.ringRadius;
+      stop.ratio = record.ratio;
+      stop.bandRatio = record.bandRatio;
+      stop.inkToRing = record.inkToRing;
+      stop.clippedBy = record.clippedBy ? { by: maskText(record.clippedBy.by), over: record.clippedBy.over } : record.clippedBy;
+      if (record.notHouse) stop.notHouse = maskText(record.notHouse).slice(0, 600);
+      if (record.outlineStyle) stop.outlineStyle = record.outlineStyle;
+      if (record.boxShadow) stop.boxShadow = record.boxShadow;
+    } catch (error) {
+      // The stop could not be read (it left the page while it was measured): kept as a failure, never dropped.
+      const message = maskText(`could not be read: ${firstLine(error)}`).slice(0, 600);
+      stop.failures = [{ rule: 'not-house', message }];
+      stop.notHouse = message;
+    }
+    stops.push(stop);
+  }
+  return { cell: cell.id, walk: ended, tabs, stops };
+}
+
+function writeResult(name: string, body: unknown): string {
+  mkdirSync(RESULTS_DIR, { recursive: true });
+  const text = JSON.stringify(body, null, 1);
+  writeFileSync(join(RESULTS_DIR, name), text);
+  return text;
+}
+
+async function runRow(page: Page, row: SurfaceRow, testInfo: TestInfo): Promise<void> {
+  const started = Date.now();
+  const reach = row.reach;
+  if (!reach || row.status !== 'enforced') {
+    // Recorded, never skipped: the join prints it and the close check asks for a reason.
+    const text = writeResult(`${row.id}.json`, { id: row.id, census: row.census, unreached: reach ? 'pending row' : 'no reach' });
+    await testInfo.attach(`${row.id}-ring-census`, { body: text, contentType: 'application/json' });
+    return;
+  }
+
+  const opened: Page[] = [];
+  page.context().on('page', (other) => opened.push(other));
+  // The same guard the sweep gives every page, before the first navigation.
+  const hold = await sweepWriteGuard(page, row);
+
+  const cells: CellWalk[] = [];
+  let broke: unknown;
+  const reachAndWalk = async (theme: 'dark' | 'light'): Promise<void> => {
+    const mine = cellsOf(theme);
+    if (mine.length === 0) return;
+    await page.emulateMedia({ colorScheme: theme });
+    await page.setViewportSize(row.reachAt ?? { width: mine[0].width, height: mine[0].height });
+    const reached = await reach(page);
+    await assertTheme(page, theme);
+    for (const cell of mine) {
+      await applySweepCell(page, cell, `${row.id} ${cell.id}`);
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      await settleAnimations(reached.root);
+      if (reached.dialog) await settleAnimations(reached.dialog);
+      await page.waitForTimeout(150);
+      // A stop that leaves the page while it is measured must not hold the walk for long; the
+      // reach keeps Playwright's own default.
+      page.setDefaultTimeout(10_000);
+      try {
+        cells.push(await walkCell(page, testInfo, row, reached, cell));
+      } finally {
+        page.setDefaultTimeout(30_000);
+      }
+    }
+  };
+
+  try {
+    // Dark first, then light on the same page under the same guard, as the sweep orders them.
+    const darkWriter = await page.addInitScript(() => window.localStorage.setItem('theme', 'dark'));
+    await reachAndWalk('dark');
+    await darkWriter.dispose();
+    await forceLightMode(page);
+    await reachAndWalk('light');
+  } catch (error) {
+    broke = error;
+  }
+
+  // Written BEFORE anything is asserted: the join needs every cell that was walked.
+  const text = writeResult(`${row.id}.json`, {
+    id: row.id,
+    census: row.census,
+    ms: Date.now() - started,
+    cells,
+    ...(broke === undefined ? {} : { broke: maskText(firstLine(broke)).slice(0, 300) }),
+  });
+  await testInfo.attach(`${row.id}-ring-census`, { body: text, contentType: 'application/json' });
+
+  if (broke !== undefined) throw broke;
+  expect(cells.map((cell) => cell.cell).sort(), `${row.id}: not every census cell was walked`).toEqual(CENSUS_CELLS.map((cell) => cell.id).sort());
+  expectNoApiWrites(hold);
+  expect(hold.writeGets, `${row.id}: a GET that writes was held with no answer`).toEqual([]);
+  expect(
+    opened.map((other) => other.url()),
+    `${row.id}: the census opened a second page, which has no write guard`,
+  ).toEqual([]);
+}
+
+for (const row of ROWS) {
+  test(`${row.id} (ring census, 89.6-45): every focus stop measured in every census cell`, async ({ page }, testInfo) => {
+    test.setTimeout(900_000);
+    await runRow(page, row, testInfo);
+  });
+}

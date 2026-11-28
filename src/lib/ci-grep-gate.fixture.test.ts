@@ -948,6 +948,9 @@ const EXEC_FLOORS_STEP =
 const FE_ROOT = resolve(__dirname, '../..');
 const FLOOR_SCRIPT = resolve(FE_ROOT, 'scripts/gate-c-executed-floor.mjs');
 const CONDITIONAL_SKIP = /\b(?:test|describe)\.(?:skip|fixme)\(/;
+// Phase 89.6-45: the whole-tree ring census, which runs only in its own dispatch-only step.
+const RING_CENSUS_SPEC = 'e2e/ring-census.spec.ts';
+const RING_CENSUS_INPUT = 'ring-census';
 
 /** Run the floor script with stdin ignored; never throws, returns the exit code and output. */
 function runFloorScript(args: string[]): { status: number; stdout: string; stderr: string } {
@@ -1023,13 +1026,15 @@ describe('Phase 88.6.2-26 — executed floors for every conditional-skip e2e spe
       .map((f) => `e2e/${f}`);
     expect(population.length, 'the population scan found too few specs; the regex or the lexer broke').toBeGreaterThanOrEqual(45);
     const floored = new Set((floors as Array<{ spec: string }>).map((e) => e.spec));
-    const ownStep = ['e2e/contrast.spec.ts', 'e2e/large-text-blocks.spec.ts', 'e2e/large-text-sweep.spec.ts'];
+    // AMENDED Phase 89.6-45: e2e/ring-census.spec.ts is floored by its own step too (it runs only on the ring-census dispatch input).
+    const ownStep = ['e2e/contrast.spec.ts', 'e2e/large-text-blocks.spec.ts', 'e2e/large-text-sweep.spec.ts', RING_CENSUS_SPEC];
     const missing = population.filter((f) => !ownStep.includes(f) && !floored.has(f));
     expect(missing, 'a spec with a conditional skip has no executed floor in scripts/gate-c-floors.manifest.mjs').toEqual([]);
     expect(floored.has('e2e/contrast.spec.ts'), 'contrast.spec.ts is floored by Gate C, not by the config').toBe(false);
     expect(floored.has('e2e/large-text-blocks.spec.ts'), 'large-text-blocks.spec.ts is floored by its own step (Phase 89.6-05); a manifest row would read NOT COLLECTED in the main report').toBe(false);
     expect(population, 'the sweep spec skips its pending rows, so it belongs to the conditional-skip population').toContain('e2e/large-text-sweep.spec.ts');
     expect(floored.has('e2e/large-text-sweep.spec.ts'), 'large-text-sweep.spec.ts is floored by its own step (Phase 89.6-08); a manifest row would read NOT COLLECTED in the main report').toBe(false);
+    expect(floored.has(RING_CENSUS_SPEC), 'ring-census.spec.ts is floored by its own step (Phase 89.6-45); a manifest row would read NOT COLLECTED in the main report').toBe(false);
   });
 
   test('config mode passes at floor, reds DISARMED below it, and matches specs on a path boundary', () => {
@@ -1633,17 +1638,18 @@ describe('Phase 89.6-05 — the large-text matrix runs once, in its own step, fl
   });
 
   // AMENDED Phase 89.6-08: the pattern now leaves out the sweep spec too, which runs in its own step.
+  // AMENDED Phase 89.6-45: and e2e/ring-census.spec.ts, which runs in the census step; exactly three specs run outside the main step.
   test('the journeys and phone invocation leaves the matrix and the sweep out by a pattern that matches exactly the two large-text specs', () => {
     const invocations = stepWindow(PLAYWRIGHT_STEP).filter((l) => !isYamlComment(l) && l.includes('npx playwright test') && l.includes('--no-deps'));
     expect(invocations.length, 'the --no-deps Playwright run line is missing').toBe(1);
     const source = invocations[0].match(/--grep-invert '([^']+)'/)?.[1];
-    expect(source, 'the journeys and phone invocation must leave out both large-text specs, or each runs twice: there and in its own step').toBe('large-text-(blocks|sweep)\\.spec\\.ts');
+    expect(source, 'the journeys and phone invocation must leave out both large-text specs and the ring census, or each runs twice: there and in its own step').toBe('large-text-(blocks|sweep)\\.spec\\.ts|ring-census\\.spec\\.ts');
     const pattern = new RegExp(source ?? '(?!)');
 
     const specs = e2eSpecFiles();
     expect(specs.length, 'the e2e spec scan found too few files').toBeGreaterThanOrEqual(45);
-    expect(specs.filter((f) => pattern.test(f)).sort(), 'the exclusion pattern must match exactly the two large-text spec files; every other match is a spec the main run silently drops').toEqual(
-      [LARGE_TEXT_SPEC, LARGE_TEXT_SWEEP_SPEC].map((f) => f.slice('e2e/'.length)).sort(),
+    expect(specs.filter((f) => pattern.test(f)).sort(), 'the exclusion pattern must match exactly the three specs that run in their own steps (the two large-text specs and the ring census); every other match is a spec the main run silently drops').toEqual(
+      [LARGE_TEXT_SPEC, LARGE_TEXT_SWEEP_SPEC, RING_CENSUS_SPEC].map((f) => f.slice('e2e/'.length)).sort(),
     );
 
     // A title elsewhere that quotes the file name would drop that test from the main run too.
@@ -1705,7 +1711,8 @@ const LARGE_TEXT_SWEEP_SPEC = 'e2e/large-text-sweep.spec.ts';
 // inside the sweep step. It defaults to the PR lane, never touches --project and can only add cells.
 const LARGE_TEXT_FULL_INPUT = 'large-text-full';
 const SWEEP_MODE_ENV_LINE = `LARGE_TEXT_SWEEP_MODE: ${'$'}{{ github.event.inputs.${LARGE_TEXT_FULL_INPUT} == 'true' && 'full' || 'pr' }}`;
-const E2E_TIMEOUT_LINE = `timeout-minutes: ${'$'}{{ github.event.inputs.${LARGE_TEXT_FULL_INPUT} == 'true' && 90 || 30 }}`;
+// AMENDED Phase 89.6-45: the ring-census dispatch also gets 90 minutes.
+const E2E_TIMEOUT_LINE = `timeout-minutes: ${'$'}{{ (github.event.inputs.${LARGE_TEXT_FULL_INPUT} == 'true' || github.event.inputs.${RING_CENSUS_INPUT} == 'true') && 90 || 30 }}`;
 
 describe('Phase 89.6-08 — the large-text sweep runs once, in its own step after the matrix', () => {
   /** The one sweep step, or a thrown sentence naming what is wrong. */
@@ -1782,7 +1789,8 @@ describe('Phase 89.6-08 — the large-text sweep runs once, in its own step afte
         inputs[current] = [];
       } else if (current) inputs[current].push(l.trim());
     }
-    expect(Object.keys(inputs), 'the dispatch inputs are backend-ref and large-text-full; a project-selection input stays out (D-19)').toEqual(['backend-ref', LARGE_TEXT_FULL_INPUT]);
+    // AMENDED Phase 89.6-45: the ring-census input joins them (its own describe below pins who reads it).
+    expect(Object.keys(inputs), 'the dispatch inputs are backend-ref, large-text-full and ring-census; a project-selection input stays out (D-19)').toEqual(['backend-ref', LARGE_TEXT_FULL_INPUT, RING_CENSUS_INPUT]);
     const full = inputs[LARGE_TEXT_FULL_INPUT] ?? [];
     expect(full, 'large-text-full must be a boolean').toContain('type: boolean');
     expect(full, 'large-text-full must default to false, the PR lane').toContain('default: false');
@@ -1808,18 +1816,93 @@ describe('Phase 89.6-08 — the large-text sweep runs once, in its own step afte
     const others = ciSteps().filter((other) => other.name !== LARGE_TEXT_SWEEP_STEP && other.lines.some((l) => !isYamlComment(l) && l.includes(LARGE_TEXT_FULL_INPUT)));
     expect(others.map((other) => other.name), 'another step reads the large-text-full input').toEqual([]);
 
-    // The e2e job: 30 minutes on every trigger, 90 only for the full-mode dispatch.
+    // The e2e job: 30 minutes on every trigger, 90 only for the full-mode dispatch (AMENDED Phase 89.6-45: or the ring-census dispatch).
     const timeouts = lines.filter((l) => !isYamlComment(l) && /^\s*timeout-minutes:/.test(l)).map((l) => l.trim().replace(/\s+#.*$/, ''));
     expect(timeouts.filter((l) => l.includes('inputs.')), 'exactly one job timeout reads an input, and it is the e2e job\'s').toEqual([E2E_TIMEOUT_LINE]);
     const e2eJobAt = lines.findIndex((l) => /^  e2e:\s*$/.test(l));
     const timeoutAt = lines.findIndex((l, k) => k > e2eJobAt && /^    timeout-minutes:/.test(l));
     const nextJobAt = lines.findIndex((l, k) => k > e2eJobAt && /^  [A-Za-z0-9_-]+:\s*$/.test(l));
     expect(e2eJobAt > -1 && timeoutAt > e2eJobAt && (nextJobAt === -1 || timeoutAt < nextJobAt), 'the e2e job has no timeout-minutes of its own').toBe(true);
-    expect(lines[timeoutAt].trim().replace(/\s+#.*$/, ''), 'the e2e job timeout must be 30 except for the full-mode dispatch').toBe(E2E_TIMEOUT_LINE);
+    expect(lines[timeoutAt].trim().replace(/\s+#.*$/, ''), 'the e2e job timeout must be 30 except for the full-mode dispatch and the ring-census dispatch').toBe(E2E_TIMEOUT_LINE);
 
     // The pinned --project allowlist of the main run is untouched: the input selects cells, never projects.
     const main = stepWindow(PLAYWRIGHT_STEP).filter((l) => !isYamlComment(l) && l.includes('npx playwright test') && l.includes('--no-deps'));
     expect(main.length).toBe(1);
     expect([...main[0].matchAll(/--project=(\S+)/g)].map((m) => m[1]), 'the main run line must keep exactly its two pinned projects').toEqual(['journeys', 'phone']);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Phase 89.6-45 (SPEC R8, AC-8): the whole-tree ring census runs ONLY on its dispatch input, in
+// its own step directly after the sweep step.
+//
+// WHY A DISPATCH INPUT. The census Tabs through every surface row in six cells and measures every
+// stop: tens of minutes against a 30-minute PR job whose healthy run is about ten. The named ring
+// rows of plans 14, 31 and 43 guard every PR; plan 89.6-34's close run dispatches this.
+//
+// WHY THE EXIT CODES ARE KEPT. One failing row (its reach, or the write guard) must not stop the
+// step before the join prints every other row's result, so the test and floor exit codes are held
+// in two variables and checked on the last line, without ||.
+// ---------------------------------------------------------------------------
+
+const RING_CENSUS_STEP = 'Ring census — every focus stop on every surface row, joined to the tree (SPEC R8, AC-8)';
+const RING_CENSUS_IF = `github.event.inputs.${RING_CENSUS_INPUT} == 'true'`;
+
+describe('Phase 89.6-45 — the ring census runs only on its dispatch input, in its own step', () => {
+  const censusStep = (): { step: CiStep; steps: CiStep[] } => {
+    const steps = ciSteps();
+    const found = steps.filter((s) => s.name === RING_CENSUS_STEP);
+    if (found.length !== 1) throw new Error(`ci.yml holds ${found.length} steps named "${RING_CENSUS_STEP}"; it must hold exactly one`);
+    return { step: found[0], steps };
+  };
+
+  test('the step exists once, directly after the sweep step, only on its input, and joins the results after a failed test or floor', () => {
+    const { step, steps } = censusStep();
+    const at = steps.indexOf(step);
+    expect(steps[at - 1]?.name, 'the census step must sit directly after the large-text sweep step').toBe(LARGE_TEXT_SWEEP_STEP);
+    expect(steps[at - 1].end, 'the sweep step and the census step are not adjacent steps of one job').toBe(step.start);
+    expect(stepKey(step, 'shell')).toBe('bash');
+    expect(stepKey(step, 'if'), 'the census step must run only on the ring-census dispatch input').toBe(RING_CENSUS_IF);
+
+    expect(runLines(step), 'the census step must hold exactly nine run lines: the test and floor exit codes are kept, the join runs, and the last line fails the step on either').toEqual([
+      'set -euo pipefail',
+      'set +e',
+      `PLAYWRIGHT_JSON_OUTPUT_FILE=playwright-results-ring-census.json npx playwright test --project=journeys --no-deps --output=test-results/ring-census ${RING_CENSUS_SPEC}`,
+      'pw=$?',
+      `node scripts/gate-c-executed-floor.mjs playwright-results-ring-census.json --spec ${RING_CENSUS_SPEC} --project journeys --floor 1`,
+      'fl=$?',
+      'set -e',
+      'node scripts/ring-census.mjs --join --results test-results/ring-census/results',
+      'test "$pw" -eq 0 && test "$fl" -eq 0',
+    ]);
+
+    const body = step.lines.filter((l) => !isYamlComment(l)).join('\n');
+    expect(body, 'the census step must not swallow a failure with ||').not.toContain('||');
+    expect(body, 'the census step must not carry continue-on-error').not.toContain('continue-on-error');
+    const ignored = readFileSync(resolve(FE_ROOT, '.gitignore'), 'utf8').split('\n').map((l) => l.trim());
+    expect(ignored, 'the census report file is not in .gitignore').toContain('/playwright-results-ring-census.json');
+  });
+
+  test('the input is a boolean that defaults to false, read only by the census step and the e2e job timeout', () => {
+    const lines = CI_YML.split('\n');
+    const at = lines.findIndex((l) => new RegExp(`^      ${RING_CENSUS_INPUT}:\\s*$`).test(l));
+    expect(at, 'ci.yml has no ring-census dispatch input').toBeGreaterThan(-1);
+    const block: string[] = [];
+    for (const l of lines.slice(at + 1)) {
+      if (l.trim() === '') continue;
+      if ((l.match(/^\s*/)?.[0].length ?? 0) <= 6) break;
+      block.push(l.trim());
+    }
+    expect(block, 'ring-census must be a boolean').toContain('type: boolean');
+    expect(block, 'ring-census must default to false: no push or pull request runs the census').toContain('default: false');
+    expect(block, 'ring-census must not be required').toContain('required: false');
+
+    const readers = lines.filter((l) => !isYamlComment(l) && l.includes(`inputs.${RING_CENSUS_INPUT}`)).map((l) => l.trim().replace(/\s+#.*$/, ''));
+    expect(readers.sort(), 'the ring-census input is read by exactly two lines: the census step and the e2e job timeout').toEqual([`if: ${RING_CENSUS_IF}`, E2E_TIMEOUT_LINE].sort());
+    // (The main Playwright step names the census spec file in its exclusion pattern; that is not a read of the input.)
+    const others = ciSteps().filter(
+      (other) => other.name !== RING_CENSUS_STEP && other.lines.some((l) => !isYamlComment(l) && (l.includes(`inputs.${RING_CENSUS_INPUT}`) || l.includes(`npx playwright test`) && l.includes(` ${RING_CENSUS_SPEC}`))),
+    );
+    expect(others.map((other) => other.name), 'another step reads the ring-census input or runs the census spec').toEqual([]);
   });
 });

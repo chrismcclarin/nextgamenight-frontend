@@ -42,6 +42,7 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { holdWrites, type WriteHold } from '../inFlight';
+import { setTextMode } from '../wordLines';
 import { rows as browseRows } from './browse';
 import { rows as chromeRows } from './chrome';
 import { rows as dialogsRows } from './dialogs';
@@ -147,6 +148,42 @@ export const FULL_CELLS: readonly SweepCell[] = [
 
 /** The cells a run reads: the full lane when the mode is full, else the PR lane. */
 export const laneOf = (mode: 'pr' | 'full'): readonly SweepCell[] => (mode === 'full' ? FULL_CELLS : PR_CELLS);
+
+/** The root font size a style-tag cell's text mode gives the page. */
+const STYLE_TAG_ROOT: Record<'100' | '200', string> = { '100': '16px', '200': '32px' };
+
+/**
+ * Size a reached page for one cell: the window first, then the text mode, which is set unless the
+ * page already shows it (its root font size is the cell's).
+ */
+// DECISION Phase 89.6 R15 (O03 flake): a style-tag cell whose text size the page already shows leaves
+// it on, chosen OVER calling setTextMode again for every cell, as the sweep did. setTextMode
+// swaps a style-tag mode in two round trips (it removes the tag, then adds the new one), so a repeated
+// 200% passed through normal text for a moment. At the 768 x 1024 200% cell the window is already 768
+// wide when that happens; at normal text the phone menu button is not drawn there, the strip's rem
+// height shrinks, and the header closes the menu, which is correct product behaviour:
+// src/app/Header.js ("DECISION Phase 88.9-52 (R4 S2): an open menu closes")
+// Focus then goes back to the menu button, out of the bell, and the bell closes too: O03 waited on a
+// missing Notifications region whenever a frame landed between the two round trips (CI runs
+// 45786993394 and 45798602999; reproduced locally, signed out, in the R15 record:
+// planning:.planning/phases/89.6-large-text-200-method-test-ci-coverage-audit-inserted-2026-1/execute/R15-O03-FLAKE-RECORD.md ("Measurement")).
+// Also chosen OVER re-opening the row in each cell (it would hide a text size no cell asks for, which
+// closes O01's and O02's menu too). The page itself is asked, chosen OVER a record of the last mode
+// the sweep set: a row's extras may change the mode inside a cell and leave the next cell to set it
+// again (D07 reads normal text inside its 320 cell:
+// e2e/support/largeTextSurfaces/dialogs.ts ("normal-text pass")
+// and a record would have left its 375 and 768 cells at normal text: CI run 45805337924). A font32
+// cell always calls setTextMode, whose own repeat is a no-op. Every cell still checks the root font
+// size it was read at (expectCell). Changing this is a decision, not a cleanup.
+// AMENDED Phase 89.6-45: moved here unchanged from e2e/large-text-sweep.spec.ts (it was sizeForCell) so the ring census (e2e/ring-census.spec.ts) sizes its cells with the same code; one copy, two callers.
+export async function applySweepCell(target: Page, cell: SweepCell, tag: string): Promise<void> {
+  await target.setViewportSize({ width: cell.width, height: cell.height });
+  if (cell.mode !== 'font32') {
+    const root = await target.evaluate(() => getComputedStyle(document.documentElement).fontSize);
+    if (root === STYLE_TAG_ROOT[cell.mode]) return;
+  }
+  await setTextMode(target, cell.mode, tag);
+}
 
 // The GETs that write, as path patterns: the two invite-token reads lazily mint a token, the
 // RSVP link records an answer, and the prompt-settings read persists a clean-up. The self read is
