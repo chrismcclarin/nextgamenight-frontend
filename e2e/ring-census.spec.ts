@@ -287,6 +287,9 @@ async function runRow(page: Page, row: SurfaceRow, testInfo: TestInfo): Promise<
   page.context().on('page', (other) => opened.push(other));
   // The same guard the sweep gives every page, before the first navigation.
   const hold = await sweepWriteGuard(page, row);
+  // The test timeout is long (a surface with many stops takes minutes), so every action is bounded
+  // here: a reach whose click can never land must fail in half a minute, not hold its worker.
+  page.setDefaultTimeout(30_000);
 
   const cells: CellWalk[] = [];
   let broke: unknown;
