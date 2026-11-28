@@ -335,7 +335,9 @@ export function joinResults(list, rawSurfaces) {
     }
     if (surface.broke) unreached.push(`unreached: ${id} broke: ${String(surface.broke).slice(0, 200)}`);
     const cells = Array.isArray(surface.cells) ? surface.cells : [];
-    walkLines.push(`surface: ${id} stops ${cells.map((cell) => (cell.stops ?? []).length).join(',') || 'none'} ms ${surface.ms ?? '?'}`);
+    // The stop count of each cell, and how each cell's walk ended: a cell with no stops, or fewer
+    // than its neighbours, says why (no-stops, left-scope, closed, returned, body, walk-cap).
+    walkLines.push(`surface: ${id} stops ${cells.map((cell) => (cell.stops ?? []).length).join(',') || 'none'} ms ${surface.ms ?? '?'}${cells.length > 0 ? ` walk ${cells.map((cell) => cell.walk ?? '?').join(',')}` : ''}`);
     msTotal += Number(surface.ms) || 0;
     for (const cell of cells) {
       if (cell.walk === 'walk-cap') red.set(`${id}|walk ${'walk-cap'} ${cell.cell}`, { id: `${id}|walk`, rule: 'walk-cap', cell: cell.cell });
@@ -769,6 +771,10 @@ function selfTest() {
   const exampleRoute = { routed: { 'R17|a text-sm': '89.6-46: G1 radius at src/example.js' } };
   check('close: a red unmatched stop routed by its unmatched id', verdict(closeOf(list, exampleStops([{ rule: 'G1-radius', message: 'm' }]), exampleRoute)), 'PASS');
   check('close: the same route once the stop is no longer red is stale', verdict(closeOf(list, exampleStops([]), exampleRoute)), 'FAIL');
+
+  // How each cell's walk ended is printed beside its stop count: a cell with no stops says why.
+  const walked = joinResults(list, [{ id: 'D25', ms: 10, cells: [{ cell: '320x568-dark-200', walk: 'no-stops', stops: [] }, { cell: '375x667-dark-100', walk: 'left-scope', stops: FIXTURE_STOPS.slice(0, 1) }] }]);
+  check('the surface line names how each walk ended', walked.lines.filter((line) => line.startsWith('surface:')), ['surface: D25 stops 0,1 ms 10 walk no-stops,left-scope']);
 
   check('the mask: an address', mask('Role for a@b.co'), 'Role for [masked]');
   check('the mask: a spaced number', mask('+1 202 555 0123'), '[masked]');
