@@ -9,7 +9,9 @@ import {
 } from '../../components/ui/useFetchErrorState';
 import { FetchErrorBanner, RefreshFailedNotice, RetainedContentFocusGuard, useRetainedContent } from '../../components/ui/FetchErrorBanner';
 import { Heading } from '../../components/ui/Heading';
-import { DelayedSpinner } from '../../components/ui/DelayedSpinner';
+import { BUSY_HELD_CLASSES, BUSY_SPINNER_CLASSES } from '../../components/ui/Button';
+import { Spinner } from '../../components/ui/Spinner';
+import { useDelayedSpinner } from '../../components/ui/useDelayedSpinner';
 import { Icon } from '../../components/ui/Icon';
 import { StatusRegion } from '../../components/ui/StatusRegion';
 import { useFocusRecovery } from '../../components/ui/useFocusRecovery';
@@ -797,6 +799,8 @@ function remindButtonIdFor(statusId) {
  * RemindButton - Button to send reminder with 24-hour cooldown display
  */
 function RemindButton({ userId, lastRemindedAt, isReminding, statusId, onRemind }) {
+  // Before the early return below: a hook runs on every render, cooldown line or button.
+  const held = useDelayedSpinner(isReminding);
   // Check if within 24-hour cooldown
   if (lastRemindedAt) {
     const hoursSince = (Date.now() - new Date(lastRemindedAt)) / (1000 * 60 * 60);
@@ -824,11 +828,11 @@ function RemindButton({ userId, lastRemindedAt, isReminding, statusId, onRemind 
       id={remindButtonIdFor(statusId)}
       onClick={() => onRemind(userId)}
       aria-disabled={isReminding || undefined}
-      className="-my-2 inline-flex min-h-11 items-center px-3 py-1 text-sm text-content-link rounded-sm hover:bg-surface-hover active:opacity-75 aria-disabled:text-content-muted shrink-0 transition-colors focus:outline-hidden focus-visible:focus-ring"
+      className={`-my-2 inline-flex min-h-11 items-center px-3 py-1 text-sm text-content-link rounded-sm hover:bg-surface-hover active:opacity-75 aria-disabled:text-content-muted shrink-0 transition-colors focus:outline-hidden focus-visible:focus-ring${held ? ` ${BUSY_HELD_CLASSES}` : ''}`}
     >
-      {/* DECISION Phase 88.9-45 (rule 1, raw button): the Spinner primitive plus an sr-only ", sending" span are composed here by hand, chosen OVER converting this link-styled row control to Button (the unlayered .btn rules would repaint it) and OVER the Sending swap word. AMENDED Phase 88.9-56 (R-C3b reach): the spinner is the delayed, held element beside the label, outside the busy guard; a sent reminder replaces this button with its Reminded line (the hold ends with the host), a failed one keeps the button, so the spinner finishes its hold. */}
-      Remind
-      <DelayedSpinner busy={isReminding} className="ml-2" />
+      {/* DECISION Phase 88.9-45 (rule 1, raw button): the Spinner primitive plus an sr-only ", sending" span are composed here by hand, chosen OVER converting this link-styled row control to Button (the unlayered .btn rules would repaint it) and OVER the Sending swap word. AMENDED Phase 88.9-56 (R-C3b reach): the spinner is the delayed, held element beside the label, outside the busy guard; a sent reminder replaces this button with its Reminded line (the hold ends with the host), a failed one keeps the button, so the spinner finishes its hold. AMENDED Phase 89.6-47 (S4w, owner 2026-11-23: S4-c, I'll stay with S4-c then): still a raw button, for the reason above; while the spinner shows it now holds its resting size: the word stays in flow but transparent and the house spinner is centred over it, with plan 36's held classes and timing (src/components/ui/Button.tsx ("DECISION Phase 89.6-36 (S4w")). At rest nothing changes but the plain span around the word. */}
+      <span>Remind</span>
+      {held ? <Spinner className={BUSY_SPINNER_CLASSES} /> : null}
       {isReminding && <span className="sr-only">, sending</span>}
     </button>
   );

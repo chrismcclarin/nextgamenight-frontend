@@ -29,6 +29,8 @@ import { logger } from '@/lib/logger';
 // below reads the line a forbidden, validation or unknown failure shows in one, it reads the
 // beside-retry form (messageBesideRetry over the register line).
 import { getFetchErrorMessage, messageBesideRetry } from '@/components/ui/useFetchErrorState';
+import { BUSY_HELD_CLASSES, BUSY_SPINNER_CLASSES } from '@/components/ui/Button';
+import { SPINNER_DELAY_MS } from '@/components/ui/useDelayedSpinner';
 
 // `ResponseDashboard` is a JS component; its inferred prop type marks every prop required and
 // mis-widens the destructured defaults. Cast to a permissive type so the suite can render with
@@ -1385,5 +1387,56 @@ describe('89.6-20 planning-rows: a respondent row on the shared blocks', () => {
     }
     const remind = within(row!).getByRole('button', { name: /^remind$/i });
     expect(remind.parentElement!.className.split(/\s+/)).toContain('bb-row-end');
+  });
+});
+
+// Phase 89.6-47, S4w-raw (owner pick S4-c, 2026-11-23: Same width, spinner only). Remind is a raw
+// button, so it adopts the shared Button's two held class strings and its delay hook by hand.
+// jsdom has no layout: this pins the classes, the DOM shape and the name; the size hold itself is
+// measured in a browser (e2e/busy-button-width.spec.ts ("Remind keeps its size while sending")).
+describe('S4w-raw (89.6-47): Remind holds its size while sending', () => {
+  it('S4w-raw (89.6-47): at rest Remind is unchanged; once the spinner shows it carries the held classes, the spinner sits centred and the name still says sending', async () => {
+    api.getRespondents.mockResolvedValue([
+      { user_id: 'u1', username: 'Pending person', has_responded: false, last_reminded_at: null },
+    ]);
+    // Never settles: the reminder stays in flight for the whole test.
+    api.sendReminder.mockImplementation(() => new Promise(() => {}));
+    render(<ResponseDashboard {...baseProps} />);
+    const remind = await screen.findByRole('button', { name: 'Remind' });
+    const restClass = remind.className;
+    const tokens = (el: Element) => el.className.split(/\s+/).filter(Boolean);
+    const heldTokens = BUSY_HELD_CLASSES.split(' ');
+    const spinnerTokens = BUSY_SPINNER_CLASSES.split(' ');
+    // At rest: none of the held tokens, no spinner, and the word sits in an element child.
+    for (const token of heldTokens) expect(tokens(remind), `at rest the button carries ${token}`).not.toContain(token);
+    expect(remind.querySelectorAll('[data-slot="spinner"]')).toHaveLength(0);
+    const word = Array.from(remind.children).find((child) => child.textContent === 'Remind');
+    expect(word, 'the word Remind sits in an element child (a bare text node cannot be made transparent)').toBeTruthy();
+
+    vi.useFakeTimers();
+    try {
+      fireEvent.click(remind);
+      // Inside the appear delay: in flight, but the look has not changed.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(SPINNER_DELAY_MS - 1);
+      });
+      expect(remind).toHaveAttribute('aria-disabled', 'true');
+      expect(remind.className, 'before the spinner shows the class string is the resting one').toBe(restClass);
+      expect(remind.querySelectorAll('[data-slot="spinner"]')).toHaveLength(0);
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1);
+      });
+      for (const token of heldTokens) expect(tokens(remind), `while the spinner shows the button carries ${token}`).toContain(token);
+      // Every resting token is still there: the held string is appended, nothing is replaced.
+      for (const token of restClass.split(/\s+/).filter(Boolean)) expect(tokens(remind)).toContain(token);
+      const spinners = Array.from(remind.children).filter((child) => child.getAttribute('data-slot') === 'spinner');
+      expect(spinners, 'one spinner, a direct child of the button').toHaveLength(1);
+      for (const token of spinnerTokens) expect(tokens(spinners[0]), `the spinner carries ${token}`).toContain(token);
+      expect(screen.getByRole('button', { name: 'Remind, sending' }), 'the same node, named Remind, sending').toBe(remind);
+      expect(Array.from(remind.children).find((child) => child.textContent === 'Remind'), 'the word is still in the DOM').toBe(word);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
