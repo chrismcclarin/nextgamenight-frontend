@@ -55,6 +55,7 @@ import { Button, BUSY_HELD_CLASSES, BUSY_SPINNER_CLASSES } from '../../component
 import { ReservedLabel } from '../../components/ui/ReservedLabel';
 import { useDelayedSpinner } from '../../components/ui/useDelayedSpinner';
 import { Spinner } from '../../components/ui/Spinner';
+import { BusyHold } from '../../components/ui/BusyHold';
 import { Icon, iconTextSize } from '../../components/ui/Icon';
 import { usePhoneViewport } from '../../lib/hooks/usePhoneViewport';
 import { Heading } from '../../components/ui/Heading';
@@ -546,11 +547,9 @@ function Profile(){
     // One at a time each: the gate's pending latch refuses a second commit until the first settles.
     const [removingGameId, setRemovingGameId] = useState(null);
     const [deletingPatternId, setDeletingPatternId] = useState(null);
-    // S4w-raw (89.6-27): the schedule and override Deletes are drawn in a list, where no hook can run
-    // per row. One delayed-spinner boolean keys on the shared in-flight state, and spinnerPatternId
-    // names the last started delete (set with it, never cleared), so only that row holds its look.
-    const [spinnerPatternId, setSpinnerPatternId] = useState(null);
-    const patternDeleteShown = useDelayedSpinner(deletingPatternId !== null);
+    // S4w-raw (89.6-47): the schedule and override Deletes are drawn in a list, where no hook can run
+    // per row; each row's Delete is wrapped in the busy-hold element, which reads the delay hook for
+    // that row alone (the amended marker at the phone Remove).
 
     // Phone-removal banner state (REVISION):
     // - phoneJustRemoved: session-scoped flag set by performRemovePhone success path so
@@ -2187,7 +2186,6 @@ function Profile(){
         });
         // X36a (88.9-68): set at the start, cleared in finally.
         setDeletingPatternId(patternId);
-        setSpinnerPatternId(patternId);
         try {
             await availabilityAPI.deleteAvailability(patternId);
             await patternsQuery.refetch();
@@ -3260,7 +3258,8 @@ function Profile(){
                                                 CollectionCard). When a removal settles inside the spinner's 500 ms hold the host is
                                                 pressable again while only the spinner shows, as every busy Button is (accepted by the
                                                 owner 2026-11-23: src/components/ui/Button.tsx ("DECISION Phase 89.6-36 (S4c-window")).
-                                                Changing this is a decision, not a cleanup. */}
+                                                Changing this is a decision, not a cleanup.
+                                                AMENDED Phase 89.6-47 (S4w-raw, one method): the two mapped rows now hold through src/components/ui/BusyHold.tsx ("DECISION Phase 89.6-47 (BusyHold") instead of the shared in-flight boolean and the last started id; the phone Remove and collection Remove still read the hook at their component top. */}
                                             <button
                                                 {...removePhoneTriggerProps}
                                                 onClick={handleRemovePhone}
@@ -4229,8 +4228,9 @@ function Profile(){
                                                 {(() => {
                                                     const patternLabel = `${getDayName(pattern.pattern_data.dayOfWeek)} schedule`;
                                                     const deleting = deletingPatternId === pattern.id;
-                                                    const held = patternDeleteShown && spinnerPatternId === pattern.id;
                                                     return (
+                                                        <BusyHold busy={deleting}>
+                                                        {(held) => (
                                                         <button
                                                             {...deletePatternGate.triggerProps(
                                                                 pattern.id,
@@ -4260,6 +4260,8 @@ function Profile(){
                                                                 {deletePatternGate.labelFor(pattern.id, 'Delete')}
                                                             </ReservedLabel>
                                                         </button>
+                                                        )}
+                                                        </BusyHold>
                                                     );
                                                 })()}
                                             </div>
@@ -4406,8 +4408,9 @@ function Profile(){
                                                 {(() => {
                                                     const patternLabel = `${formatDate(pattern.pattern_data.date)} override`;
                                                     const deleting = deletingPatternId === pattern.id;
-                                                    const held = patternDeleteShown && spinnerPatternId === pattern.id;
                                                     return (
+                                                        <BusyHold busy={deleting}>
+                                                        {(held) => (
                                                         <button
                                                             {...deletePatternGate.triggerProps(
                                                                 pattern.id,
@@ -4435,6 +4438,8 @@ function Profile(){
                                                                 {deletePatternGate.labelFor(pattern.id, 'Delete')}
                                                             </ReservedLabel>
                                                         </button>
+                                                        )}
+                                                        </BusyHold>
                                                     );
                                                 })()}
                                             </div>

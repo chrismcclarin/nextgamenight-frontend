@@ -50,6 +50,8 @@ vi.mock('@/app/components/BrowseMoreModal', () => {
 });
 
 import { ApiError } from '@/lib/api';
+import { BUSY_HELD_CLASSES, BUSY_SPINNER_CLASSES } from '@/components/ui/Button';
+import { SPINNER_DELAY_MS } from '@/components/ui/useDelayedSpinner';
 import {
   __resetPaintGestureActiveStore,
   setPaintGestureActive,
@@ -1163,5 +1165,55 @@ describe('A-held (89.6-18) — the suggestions row is two lines tall in every st
     // The strip is otherwise as the D1 ruling built it: it scrolls inside itself at ordinary sizes
     // and wraps its chips below the 12rem dialog switch.
     expect(tokens(strip)).toEqual(expect.arrayContaining(['flex-1', 'min-w-0', 'overflow-x-auto', 'flex-nowrap', '@max-[12rem]/dialog:flex-wrap', '@max-[12rem]/dialog:overflow-visible']));
+  });
+});
+
+// Phase 89.6-47, S4w-raw (owner pick S4-c, 2026-11-23: Same width, spinner only). The Try again link
+// is a raw button that reads the delay hook at its component top and adopts the shared Button's held
+// classes while its spinner shows. jsdom has no layout: classes, DOM shape and name are pinned here.
+describe('S4w-raw (89.6-47): Try again holds its size while retrying', () => {
+  it('S4w-raw (89.6-47): Try again keeps its resting class before the delay; once the spinner shows it carries the held classes, the spinner is a direct child and the name still says retrying', async () => {
+    const tokens = (el: Element) => (el.getAttribute('class') ?? '').split(/\s+/).filter(Boolean);
+    api.getGroupSuggestions.mockRejectedValueOnce(failure());
+    renderSuggestions();
+    await runDebounce();
+    await waitFor(() => expect(log.error).toHaveBeenCalledTimes(1));
+    const link = failedBox()!.querySelector('button') as HTMLElement;
+    const restClass = link.className;
+    for (const token of BUSY_HELD_CLASSES.split(' ')) expect(tokens(link), `at rest the link carries ${token}`).not.toContain(token);
+    const word = Array.from(link.children).find((child) => child.textContent === 'Try again');
+    expect(word, 'the words sit in an element child (a bare text node cannot be made transparent)').toBeTruthy();
+
+    const gate = deferred<never>();
+    api.getGroupSuggestions.mockReturnValue(gate.promise);
+    fireEvent.click(link);
+    expect(link).toHaveAccessibleName('Try again, retrying');
+    await act(async () => {
+      vi.advanceTimersByTime(SPINNER_DELAY_MS - 50);
+    });
+    if (link.querySelectorAll('[data-slot="spinner"]').length === 0) {
+      expect(link.className, 'before the spinner shows the class string is the resting one').toBe(restClass);
+    }
+
+    await act(async () => {
+      vi.advanceTimersByTime(100);
+    });
+    await waitFor(() => expect(link.querySelectorAll('[data-slot="spinner"]')).toHaveLength(1));
+    for (const token of BUSY_HELD_CLASSES.split(' ')) expect(tokens(link), `while the spinner shows the link carries ${token}`).toContain(token);
+    for (const token of restClass.split(/\s+/).filter(Boolean)) expect(tokens(link), `the resting token ${token} stays`).toContain(token);
+    const spinners = Array.from(link.children).filter((child) => child.getAttribute('data-slot') === 'spinner');
+    expect(spinners, 'one spinner, a direct child of the link').toHaveLength(1);
+    for (const token of BUSY_SPINNER_CLASSES.split(' ')) expect(tokens(spinners[0]), `the spinner carries ${token}`).toContain(token);
+    expect(link).toHaveAccessibleName('Try again, retrying');
+    expect(failedBox()!.querySelector('button'), 'the same DOM node as at rest').toBe(link);
+    expect(Array.from(link.children).find((child) => child.textContent === 'Try again'), 'the words are still in the DOM').toBe(word);
+
+    // The retry's own fetch starts after the 500ms debounce; then it fails again and the link is live.
+    await runDebounce();
+    expect(api.getGroupSuggestions).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      gate.reject(failure());
+    });
+    expect(link).toHaveAccessibleName('Try again');
   });
 });

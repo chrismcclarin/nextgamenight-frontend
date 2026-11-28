@@ -8,7 +8,9 @@ import SafeImage from './SafeImage';
 import { usePaintGestureHold } from './heatmap/paintGestureActiveStore';
 import { StatusRegion } from '../../components/ui/StatusRegion';
 import { isFocusLost, focusElement, focusPageFloor } from '../../components/ui/focusPageFloor';
-import { DelayedSpinner } from '../../components/ui/DelayedSpinner';
+import { BUSY_HELD_CLASSES, BUSY_SPINNER_CLASSES } from '../../components/ui/Button';
+import { Spinner } from '../../components/ui/Spinner';
+import { useDelayedSpinner } from '../../components/ui/useDelayedSpinner';
 
 /** Stable empty list, so the held slot descriptor compares by identity across commits. */
 const NO_SUGGESTIONS = [];
@@ -156,6 +158,8 @@ function reducedSuggestionsFetchError(err) {
  */
 function QuickSuggestionsSlot({ desired, retrying, onSelectGame, onBrowseMore, onRetry }) {
   const shown = usePaintGestureHold(desired);
+  // S4w-raw (89.6-47): true exactly while the Try again link's delayed spinner shows (marker at the link).
+  const retryHeld = useDelayedSpinner(retrying);
   const slotRef = useRef(null);
   const prevKindRef = useRef(shown.kind);
 
@@ -374,7 +378,10 @@ function QuickSuggestionsSlot({ desired, retrying, onSelectGame, onBrowseMore, o
            AMENDED Phase 89.6-18 (A-held, the box): the shared class string gains the chip's floor
            token, so the hint box is one row tall (44, was 40) and the failed box keeps its 48;
            the slot no longer reads 52 on a failure, it is the held two-line height in every
-           state (the D-18 marker at the top of this component). */
+           state (the D-18 marker at the top of this component).
+           AMENDED Phase 89.6-47 (S4w, owner 2026-11-23: S4-c): while the spinner shows the link keeps its
+           size, the words transparent under a centred spinner; the aria-label above still carries the
+           name. */
         // DECISION Phase 89.6-39 (O-M1-bare): the empty / failed suggestions box keeps its 8px side edge as a calc on the card token, chosen OVER the 12px card edge (a look change at normal text, not on the pick page; offered at look 2 as owner item L-39a) and OVER a new 8px token for one box. Pixel-identical at normal text, held at 8px at 200% text (owner pick O-M1 = D, HR-9 per SPEC A9). Changing this is a decision, not a cleanup.
         <div
           data-testid={shown.kind === 'failed' ? 'quick-suggestions-failed' : 'quick-suggestions-empty'}
@@ -391,10 +398,10 @@ function QuickSuggestionsSlot({ desired, retrying, onSelectGame, onBrowseMore, o
               onClick={onRetry}
               aria-disabled={retrying || undefined}
               aria-label={retrying ? 'Try again, retrying' : undefined}
-              className="ml-auto shrink-0 inline-flex items-center min-h-11 text-xs font-bold text-content-accent aria-disabled:text-content-muted underline underline-offset-2 rounded-sm focus:outline-hidden focus-visible:focus-ring"
+              className={`ml-auto shrink-0 inline-flex items-center min-h-11 text-xs font-bold text-content-accent aria-disabled:text-content-muted underline underline-offset-2 rounded-sm focus:outline-hidden focus-visible:focus-ring${retryHeld ? ` ${BUSY_HELD_CLASSES}` : ''}`}
             >
-              Try again
-              <DelayedSpinner busy={retrying} className="ml-2 align-middle" />
+              <span>Try again</span>
+              {retryHeld ? <Spinner className={BUSY_SPINNER_CLASSES} /> : null}
             </button>
           ) : null}
         </div>

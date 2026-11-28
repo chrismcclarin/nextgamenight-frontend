@@ -13,8 +13,9 @@ import { ApiError, availabilityFormAPI, capErrorText } from '../../lib/api';
 import { useAppForm } from '../../lib/useAppForm';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { useConfirmAction } from '../../components/ui/useConfirmAction';
-import { Button } from '../../components/ui/Button';
-import { DelayedSpinner } from '../../components/ui/DelayedSpinner';
+import { Button, BUSY_HELD_CLASSES, BUSY_SPINNER_CLASSES } from '../../components/ui/Button';
+import { BusyHold } from '../../components/ui/BusyHold';
+import { Spinner } from '../../components/ui/Spinner';
 import { StatusRegion } from '../../components/ui/StatusRegion';
 import { getFetchErrorMessage } from '../../components/ui/useFetchErrorState';
 import { logger, errCtx } from '@/lib/logger';
@@ -506,32 +507,43 @@ export default function AvailabilityForm({
               classes). One spinner, one suffix shape.
               AMENDED Phase 88.9-56 (R-C3b reach): the spinner is the delayed, held element mounted beside
               each label OUTSIDE its guard (it appears after 200 ms and keeps 500 ms); the guard keeps only
-              the sr-only suffix, which stays immediate. */}
+              the sr-only suffix, which stays immediate.
+              AMENDED Phase 89.6-47 (S4w, owner 2026-11-23: S4-c): still raw buttons; while each spinner shows its
+              button holds its resting size, the words transparent and the spinner centred, with plan 36's held
+              classes and timing. */}
           {gcalConnected && (
+            <BusyHold busy={prefillSource === 'gcal'}>
+            {(held) => (
             <button
               type="button"
               onClick={handleImportGcal}
               disabled={isUnavailable || prefillSource === 'saved'}
               aria-disabled={prefillSource === 'gcal' ? 'true' : undefined}
-              className="flex-1 min-h-11 px-4 py-2 rounded-btn bg-surface-card border border-line text-content-secondary hover:border-line-strong active:opacity-75 transition-colors disabled:opacity-50 focus:outline-hidden focus-visible:focus-ring"
+              className={`flex-1 min-h-11 px-4 py-2 rounded-btn bg-surface-card border border-line text-content-secondary hover:border-line-strong active:opacity-75 transition-colors disabled:opacity-50 focus:outline-hidden focus-visible:focus-ring${held ? ` ${BUSY_HELD_CLASSES}` : ''}`}
             >
-              Import from Google Calendar
-              <DelayedSpinner busy={prefillSource === 'gcal'} className="ml-2 align-middle" />
+              <span>Import from Google Calendar</span>
+              {held ? <Spinner className={BUSY_SPINNER_CLASSES} /> : null}
               {prefillSource === 'gcal' && <span className="sr-only">, importing</span>}
             </button>
+            )}
+            </BusyHold>
           )}
+          <BusyHold busy={prefillSource === 'saved'}>
+          {(held) => (
           <button
             type="button"
             onClick={handleUseSaved}
             disabled={!hasSavedAvailability || isUnavailable || prefillSource === 'gcal'}
             aria-disabled={prefillSource === 'saved' ? 'true' : undefined}
             title={!hasSavedAvailability ? 'No saved availability for these dates' : undefined}
-            className="flex-1 min-h-11 px-4 py-2 rounded-btn bg-surface-card border border-line text-content-secondary hover:border-line-strong active:opacity-75 transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:border-line focus:outline-hidden focus-visible:focus-ring"
+            className={`flex-1 min-h-11 px-4 py-2 rounded-btn bg-surface-card border border-line text-content-secondary hover:border-line-strong active:opacity-75 transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:border-line focus:outline-hidden focus-visible:focus-ring${held ? ` ${BUSY_HELD_CLASSES}` : ''}`}
           >
-            Use my saved availability
-            <DelayedSpinner busy={prefillSource === 'saved'} className="ml-2 align-middle" />
+            <span>Use my saved availability</span>
+            {held ? <Spinner className={BUSY_SPINNER_CLASSES} /> : null}
             {prefillSource === 'saved' && <span className="sr-only">, loading</span>}
           </button>
+          )}
+          </BusyHold>
         </div>
         {!hasSavedAvailability && (
           <p className="text-sm text-content-muted">

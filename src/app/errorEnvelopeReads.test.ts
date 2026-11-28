@@ -174,7 +174,10 @@ const PROVEN_LOCAL: readonly LocalReceiver[] = [
     // RE-DERIVED by plan 88.9-45 (2026-11-10): 108 -> 107. Fifth move: plan 45 added the Spinner
     // import (+1) and deleted the hoisted A5 constant with its blank line (-2) above the component
     // (rule 1 — the pre-fill buttons keep their labels). The receiver is unchanged.
-    declaredAt: 107,
+    // RE-DERIVED by plan 89.6-47 (Task 4, 2026-11-28): 107 -> 108. The delayed spinner import
+    // became two (the busy-hold element and the Spinner), +1 above the component; the pre-fill
+    // buttons now hold their size while their spinner shows. The receiver is unchanged.
+    declaredAt: 108,
     declaration: 'const [prefillStatus, setPrefillStatus] = useState(',
     why:
       'Local pre-fill banner state shaped { source, count, failed? } — set only by this ' +
@@ -222,7 +225,9 @@ const PROVEN_LOCAL: readonly LocalReceiver[] = [
     // DelayedSpinner import became two (useDelayedSpinner and Spinner: the raw busy hosts on S4-c).
     // RE-DERIVED by plan 89.6-27 (Task 3, 2026-11-28): 273 -> 274. One constant line above it,
     // THEME_CHECK_CLASS (N48: the theme buttons' check glyph is positioned out of flow).
-    declaredAt: 274,
+    // RE-DERIVED by plan 89.6-47 (Task 4, 2026-11-28): 274 -> 275. One import line above it, the
+    // busy-hold element the two mapped Delete rows now hold through.
+    declaredAt: 275,
     declaration: 'const [phoneValidation, setPhoneValidation] = useState(',
     why:
       'Local client-side phone-format validation state { valid, error } produced by ' +

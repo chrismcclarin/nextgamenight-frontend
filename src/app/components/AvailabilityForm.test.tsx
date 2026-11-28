@@ -7,6 +7,7 @@
 // shared dialog tier. The gate was previously untested at this level.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { SPINNER_MIN_MS } from '@/components/ui/useDelayedSpinner'; // AMENDED Phase 88.9-54 (R-C3b): the hold budget
+import { BUSY_HELD_CLASSES, BUSY_SPINNER_CLASSES } from '@/components/ui/Button';
 import { render, screen, cleanup, waitFor, fireEvent, within, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'vitest-axe';
@@ -988,5 +989,65 @@ describe('88.6.1-39 carry-in — a new submit attempt clears the previous server
     expect(alerts[0]).toHaveTextContent(SLOT_LINE);
     expect(screen.queryByText(SERVER_LINE), 'the previous attempt\'s server failure is still shown').toBeNull();
     expect(availabilityFormAPI.submitResponse).toHaveBeenCalledTimes(1);
+  });
+});
+
+// Phase 89.6-47, S4w-raw (owner pick S4-c, 2026-11-23: Same width, spinner only). The two pre-fill
+// buttons are raw buttons; each is wrapped in its own BusyHold, so the spinner's two timer flips
+// re-render that button only, and adopts the shared Button's held classes while its spinner shows.
+// jsdom has no layout: classes, DOM shape and name are pinned here; the size hold follows from the
+// shared mechanism (only opacity changes on the in-flow children; the spinner is absolutely placed).
+describe('S4w-raw (89.6-47): the two pre-fill buttons hold their size while busy', () => {
+  const tokens = (el: Element) => (el.getAttribute('class') ?? '').split(/\s+/).filter(Boolean);
+  const HELD = BUSY_HELD_CLASSES.split(' ');
+  const SPINNER = BUSY_SPINNER_CLASSES.split(' ');
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    (availabilityFormAPI.prefillFromSaved as Mock).mockReset();
+    (availabilityFormAPI.prefillFromGcal as Mock).mockReset();
+  });
+
+  async function expectHeld(label: string, busyName: string, api: 'prefillFromSaved' | 'prefillFromGcal') {
+    let release: (v: { slot_ids: string[]; count: number }) => void = () => {};
+    (availabilityFormAPI[api] as Mock).mockImplementationOnce(
+      () =>
+        new Promise<{ slot_ids: string[]; count: number }>((resolve) => {
+          release = resolve;
+        })
+    );
+    render(<AvailabilityForm magicToken="tok" userName="Sam" promptId="p1" hasSavedAvailability gcalConnected />);
+    const button = screen.getByRole('button', { name: label });
+    const restClass = button.className;
+    for (const token of HELD) expect(tokens(button), `at rest the button carries ${token}`).not.toContain(token);
+    const word = Array.from(button.children).find((child) => child.textContent === label);
+    expect(word, 'the label sits in an element child (a bare text node cannot be made transparent)').toBeTruthy();
+
+    fireEvent.click(button);
+    await waitFor(() => expect(button).toHaveAccessibleName(busyName));
+    if (button.querySelectorAll('[data-slot="spinner"]').length === 0) {
+      expect(button.className, 'before the spinner shows the class string is the resting one').toBe(restClass);
+    }
+    await waitFor(() => expect(button.querySelectorAll('[data-slot="spinner"]')).toHaveLength(1));
+    for (const token of HELD) expect(tokens(button), `while the spinner shows the button carries ${token}`).toContain(token);
+    for (const token of restClass.split(/\s+/).filter(Boolean)) expect(tokens(button), `the resting token ${token} stays`).toContain(token);
+    const spinners = Array.from(button.children).filter((child) => child.getAttribute('data-slot') === 'spinner');
+    expect(spinners, 'one spinner, a direct child of the button').toHaveLength(1);
+    for (const token of SPINNER) expect(tokens(spinners[0]), `the spinner carries ${token}`).toContain(token);
+    expect(screen.getByRole('button', { name: busyName }), 'the same DOM node as at rest').toBe(button);
+    expect(Array.from(button.children).find((child) => child.textContent === label), 'the label is still in the DOM').toBe(word);
+
+    release({ slot_ids: [], count: 0 });
+    await waitFor(() => expect(button).toHaveAccessibleName(label));
+    await waitFor(() => expect(button.querySelectorAll('[data-slot="spinner"]')).toHaveLength(0), { timeout: SPINNER_MIN_MS + 1500 });
+    expect(button.className, 'after the hold the class string is the resting one again').toBe(restClass);
+  }
+
+  it('S4w-raw (89.6-47): Use my saved availability keeps its resting class before the delay; once the spinner shows it carries the held classes, the spinner is a direct child and the name still says loading', async () => {
+    await expectHeld('Use my saved availability', 'Use my saved availability, loading', 'prefillFromSaved');
+  });
+
+  it('S4w-raw (89.6-47): Import from Google Calendar, the same, and the name still says importing', async () => {
+    await expectHeld('Import from Google Calendar', 'Import from Google Calendar, importing', 'prefillFromGcal');
   });
 });

@@ -6,10 +6,14 @@
  *
  * The hook returns whether the spinner should be in the tree right now:
  * false for the first SPINNER_DELAY_MS of a busy, true from then on, and still true for
- * SPINNER_MIN_MS after its first appearance even when busy has already dropped. It has
- * two consumers: {@link DelayedSpinner}, which hosts mount instead of calling this hook, and the
- * retry icon slot (RetrySlot) in FetchErrorBanner, which calls it directly because that slot must
- * show the RefreshCw icon while the spinner is not shown (88.9-56 R-C3b reach).
+ * SPINNER_MIN_MS after its first appearance even when busy has already dropped. Its consumers
+ * (corrected by plan 89.6-47; the line said two): Button, which holds its resting size while the
+ * spinner shows (89.6-36); BusyHold, the hook as an element for a control drawn in a map
+ * (89.6-47); the raw hosts that call it at a component top and hold their size the same way
+ * (Remind, the Try again link, the Profile phone Remove and collection Remove);
+ * {@link DelayedSpinner}, for a host that does not hold; and the retry icon slot (RetrySlot) in
+ * FetchErrorBanner, which calls it directly because that slot must show the RefreshCw icon while
+ * the spinner is not shown (88.9-56 R-C3b reach).
  */
 import * as React from 'react';
 

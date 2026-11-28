@@ -44,6 +44,7 @@ export const gates = [
   { file: 'src/app/pillFamily.test.ts', min: 4, why: 'Phase 88.9-63 X16 / X17a — one pill family, sentence case, names 600' },
   { file: 'src/app/miniPicks.test.ts', min: 9, why: '88.9-52 fix batch raised 8 -> 9 (W40 Toaster pin); 88.9 RULING A mini-page picks; 88.9-56 R-C5 rating ink (floor raised to the count); 88.9-56 R-C3b guard scan' },
   { file: 'src/app/strictModeMountFlag.test.tsx', min: 3, why: '88.9-52 W12 / MOUNT — the StrictMode mount-flag guard: detector self-check, source scan, render under StrictMode' },
+  { file: 'src/app/heldSpinnerHosts.test.ts', min: 2, why: 'Phase 89.6-47 S4w-raw (owner S4-c, 2026-11-23) — no spinner inside a button outside Button grows the button; a scan over src' },
   { file: 'src/app/surfaceHoverSweep.test.ts', min: 12, why: 'Phase 88.3 Req 1 / D-02 — the hover and sunken sweep' },
   { file: 'src/app/darkChromeLegibility.test.ts', min: 8, why: 'Phase 88.3 Req 7/8 — dark-chrome ring, muted-label corrections, mobile-panel inert guard' },
   { file: 'src/app/accentSweep.test.ts', min: 7, why: 'Phase 88.3 Req 4/5 — the text-safe accent sweep, incl. the today number' },
