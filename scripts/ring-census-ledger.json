@@ -34,7 +34,6 @@
     "src/app/rsvp/[token]/page.js|button|Go to Group": "89.6-49: stage S31, RSVP link (R14): Respond read (a write-GET the sweep already answers) answered `{ error: 'event_passed', group_id }` for src/app/rsvp/[token]/page.js button \"Go to Group\"",
     "src/components/ui/ErrorFallback.tsx|ring|bg-primary focus-visible:focus-ring focus:outline-hidden hover:opacity-90 inline-flex items-center justify-center md:min-h-0 min-h-11 px-5 py-2.5 rounded-btn text-primary-foreground text-sm transition-colors": "89.6-49: stage a render error thrown under an error boundary (only the boundaries pass onRetry to ErrorFallback); last attempt, else owner look 2 (D62 ruling 4) for src/components/ui/ErrorFallback.tsx ring \"bg-primary focus-visible:focus-ring focus:outline-hidden ...\"",
     "src/components/ui/ErrorFallback.tsx|ring|bg-surface-card border border-line-strong focus-visible:focus-ring focus:outline-hidden hover:bg-surface-hover inline-flex items-center justify-center md:min-h-0 min-h-11 px-5 py-2.5 rounded-btn text-content-primary text-sm transition-colors": "89.6-49: stage S32, A signed-in page (e.g. Friends): `/api/auth/me` answered 500 (`signIn.sessionError` -> ErrorFallback) for src/components/ui/ErrorFallback.tsx ring \"bg-surface-card border border-line-strong focus-visible:f...\"",
-    "src/components/ui/FetchErrorBanner.tsx|ring|-mx-1 focus-visible:focus-ring focus:outline-hidden gap-1 hover:no-underline inline-flex items-center min-h-11 min-w-11 px-1 rounded-sm text-content-link underline": "89.6-49: stage S33, A page with a section read: That read answered 401 unauthorized (full banner shows Sign in). Not verified that the app's sign-in recovery does not act first for src/components/ui/FetchErrorBanner.tsx ring \"-mx-1 focus-visible:focus-ring focus:outline-hidden gap-1...\"",
     "src/components/ui/FetchErrorBanner.tsx|ring|-mx-1 focus-visible:focus-ring focus:outline-hidden gap-1 hover:no-underline inline-flex items-center md:min-h-0 min-h-11 px-1 rounded-sm text-content-link underline": "89.6-49: stage S34, Group home (R07-history-error): Press \"Try again\" once; the retried GET fails again (`retryFailed`) for src/components/ui/FetchErrorBanner.tsx ring \"-mx-1 focus-visible:focus-ring focus:outline-hidden gap-1...\"",
     "src/components/ui/dialog.tsx|ring|absolute data-[state=open]:bg-surface-hover data-[state=open]:text-muted-foreground disabled:pointer-events-none focus-visible:focus-ring focus:outline-hidden hover:opacity-100 opacity-70 right-4 rounded-xs top-4 transition-opacity": "89.6-49: stage none possible yet, decide: no consumer draws DialogContent's default close (Modal.tsx passes hideCloseButton; owner look 2, D62 ruling 4) for src/components/ui/dialog.tsx ring \"absolute data-[state=open]:bg-surface-hover data-[state=o...\""
   },
@@ -125,7 +124,6 @@
     "src/app/components/GroupLibrary.js|ring|active:opacity-75 focus-visible:focus-ring focus:outline-hidden hover:text-content-link-hover hover:underline max-w-full ml-1 text-content-link": "89.6-46: G1 radius at src/app/components/GroupLibrary.js; 89.6-46: G2 side room at src/app/components/GroupLibrary.js",
     "src/app/components/GroupLibrary.js|ring|active:opacity-75 focus-visible:focus-ring focus:outline-hidden hover:text-content-link-hover mt-2 text-content-link text-sm": "89.6-46: G1 radius at src/app/components/GroupLibrary.js; 89.6-46: G2 side room at src/app/components/GroupLibrary.js",
     "R07-library|button shrink-0 px-4 py-2 text-sm": "89.6-46: G1 radius at src/app/groupHomePage/page.js",
-    "src/app/groupPlanning/page.js|ring|active:opacity-75 bg-surface-muted focus-visible:focus-ring focus:outline-hidden font-bold hover:text-content-primary max-w-full min-h-11 min-w-11 px-3 py-1 rounded-full text-content-secondary text-sm transition-colors": "89.6-46: BP-5 scroll padding at src/app/components/GroupLibrary.js",
     "R07-long|button shrink-0 px-4 py-2 text-sm": "89.6-46: G1 radius at src/app/groupHomePage/page.js",
     "R07-suggestions-failed|button ml-auto shrink-0 inline-flex items-center": "89.6-46: G4 inset at src/app/components/QuickSuggestions.js; 89.6-46: G2 side room at src/app/components/QuickSuggestions.js",
     "R07-suggestions|button inline-flex flex-wrap items-center gap-1.5": "89.6-46: house ring at src/app/components/QuickSuggestions.js",
@@ -141,7 +139,16 @@
     "R16-availability|button px-3 py-1.5 min-h-11 md:min-h-0": "89.6-46: house ring at src/app/userProfile/page.js",
     "R16-bgg|button btn shadow-theme-sm enabled-hover:shadow-theme-md focus:outline-hidden": "89.6-46: BP-5 scroll padding at src/app/userProfile/page.js",
     "src/app/userProfile/page.js|ring|-m-2 focus-visible:focus-ring-inset focus:outline-hidden hover:text-content-link-hover inline-flex items-center justify-center leading-none min-h-[44px] min-w-[44px] rounded-btn text-content-link": "89.6-46: G2 side room at src/app/userProfile/page.js",
-    "R16-specific|button inline-flex min-h-11 shrink-0 items-center": "89.6-46: G1 radius at src/components/ui/Tabs.tsx"
+    "R16-specific|button inline-flex min-h-11 shrink-0 items-center": "89.6-46: G1 radius at src/components/ui/Tabs.tsx",
+    "R07-library|button shrink-0 max-w-full wrap-break-word px-3": "89.6-46: BP-5 scroll padding at src/app/components/GroupLibrary.js",
+    "S35-breadcrumb|a text-content-link hover:text-content-link-hover transition-colors focus:outline-hidden": "89.6-46: G1 radius at src/app/userProfile/page.js; 89.6-46: G2 side room at src/app/userProfile/page.js",
+    "src/app/Header.js|ring|active:opacity-75 focus-visible:focus-ring-inset focus:outline-hidden hover:text-accent md:@max-[40rem]/header:inline-block md:hidden relative text-white transition-colors": "89.6-46: G1 radius at src/app/Header.js",
+    "src/app/components/BallotOptionsEditor.js|ring|focus-visible:focus-ring focus:outline-hidden hover:text-content-status-error inline-flex items-center justify-center min-h-11 min-w-11 px-2 py-1 shrink-0 text-content-status-error text-lg": "89.6-46: G1 radius at src/app/components/BallotOptionsEditor.js",
+    "src/app/components/FeedbackButton.js|button|Send feedback": "89.6-46: house ring at src/app/components/FeedbackButton.js",
+    "src/app/components/createEvent.js|ring|active:opacity-75 bg-surface-elevated disabled:cursor-not-allowed disabled:opacity-50 focus-visible:focus-ring focus:outline-hidden hover:bg-surface-hover min-h-11 min-w-11 px-2 py-1 rounded-sm text-content-secondary text-sm": "89.6-46: G4 inset at src/app/components/createEvent.js",
+    "src/app/components/createEvent.js|ring|active:opacity-75 bg-surface-elevated disabled:cursor-not-allowed disabled:opacity-50 focus-visible:focus-ring focus:outline-hidden hover:bg-surface-hover min-h-11 px-2 py-1 rounded-sm text-content-secondary text-xs": "89.6-46: G4 inset at src/app/components/createEvent.js",
+    "src/app/userProfile/page.js|button|Cancel": "89.6-46: G4 inset at src/app/userProfile/page.js",
+    "src/app/userProfile/page.js|ring|flex focus-visible:focus-ring-inset focus:outline-hidden gap-2 items-center justify-center min-h-12 rounded-b-card scroll-mt-20 text-content-primary text-sm w-full": "89.6-46: G1 radius at src/app/userProfile/page.js"
   },
   "disambiguations": {
     "src/app/components/CalendarListView.js|ring|focus-visible:focus-ring-inset min-h-11 w-full": "D04#5@320x568-dark-200",
@@ -166,6 +173,10 @@
     "src/components/ui/Input.tsx|ring|focus-visible:focus-ring": "D01#2@320x568-dark-200",
     "src/components/ui/Tabs.tsx|ring|focus-visible:focus-ring-inset focus:outline-hidden": "R16-availability#1@320x568-dark-200",
     "src/components/ui/Tabs.tsx|ring|focus-visible:focus-ring focus:outline-hidden rounded-sm": "R16-availability#2@320x568-dark-200",
-    "src/app/invite/group/[token]/page.js|button|Go Home": "R11-preview-failed#2@320x568-dark-200"
+    "src/app/invite/group/[token]/page.js|button|Go Home": "R11-preview-failed#2@320x568-dark-200",
+    "src/app/userProfile/page.js|ring|focus-visible:focus-ring focus:outline-hidden hover:text-content-link-hover text-content-link transition-colors": "S35-breadcrumb#1@320x568-dark-200",
+    "src/app/userProfile/page.js|ring|focus-visible:focus-ring focus:outline-hidden rounded-sm scroll-mt-20 text-content-primary": "S45-collection-open#12@320x568-dark-200",
+    "src/components/ui/Switch.tsx|ring|focus-visible:focus-ring focus:outline-hidden": "S41-notification-prefs#1@320x568-dark-200",
+    "src/app/components/MemberChipStack.tsx|ring|active:opacity-75 focus-visible:focus-ring focus:outline-hidden": "R01#22@320x568-dark-200"
   }
 }
