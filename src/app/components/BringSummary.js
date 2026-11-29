@@ -146,11 +146,16 @@ export default function BringSummary({ eventId, groupId, self, refreshKey, onEdi
             subject (controlSizeFloor.test.tsx bringSummaryControl), on the house pair min-h-11
             md:min-h-0 min-w-11 md:min-w-0; justify-end keeps the word where Edit sits today. Changing
             this is a decision, not a cleanup. */}
+        {/* DECISION Phase 89.6-46 (ring-summary-1): G1 rounded-sm and G2 side room paid back by a negative margin OVER a
+            square ring tight on the words — measured radius 0 and ink to ring L2 R2 on R05-event in every census cell
+            (owner pick O-1 B, 2026-11-22; rule 10). The pay-back is on the RIGHT only (px-1 -mr-1), chosen OVER the house
+            px-1 -mx-1: .bb-row-end holds the control right with margin-inline-start auto, and a utility -mx-1 would replace
+            that auto margin and pull the control left. Changing this is a decision, not a cleanup. */}
         {showControl && (
           <button
             type="button"
             onClick={onEditClick}
-            className="bb-row-end inline-flex items-center justify-end min-h-11 md:min-h-0 min-w-11 md:min-w-0 text-sm text-content-link hover:text-content-link-hover active:opacity-75 transition-colors focus:outline-hidden focus-visible:focus-ring"
+            className="bb-row-end inline-flex items-center justify-end min-h-11 md:min-h-0 min-w-11 md:min-w-0 text-sm text-content-link hover:text-content-link-hover active:opacity-75 transition-colors focus:outline-hidden focus-visible:focus-ring rounded-sm px-1 -mr-1"
           >
             {currentUserHasBrings ? 'Edit' : ADD_GAMES_LABEL}
           </button>
@@ -173,9 +178,14 @@ export default function BringSummary({ eventId, groupId, self, refreshKey, onEdi
               <span className="text-sm font-normal text-content-secondary">{username}: </span>
               {games.map((game, idx) => (
                 <span key={game.id}>
+                  {/* DECISION Phase 89.6-46 (ring-summary-2): shared focus-ring utility, G1 rounded-sm and G2 side room paid
+                      back by a negative margin on every line (box-decoration-clone) OVER the browser's own outline plan 13
+                      missed — measured not-house on R05-event in every census cell (owner pick O-1 B, 2026-11-22; rule 10).
+                      The census holds G2 to these links (their parent span has no words of its own). Changing this is a
+                      decision, not a cleanup. */}
                   <Link
                     href={`/gameDetail?game_id=${game.id}&group_id=${groupId}`}
-                    className="text-sm text-content-link hover:underline"
+                    className="text-sm text-content-link hover:underline rounded-sm px-1 -mx-1 box-decoration-clone focus:outline-hidden focus-visible:focus-ring"
                   >
                     {game.name}
                   </Link>
