@@ -32,12 +32,6 @@
     "src/app/components/grouplist.js|ring|focus-visible:focus-ring focus:outline-hidden max-w-full rounded-sm w-fit": "89.6-46: owner look item — the Home group card title (grouplist.js): G2 side room would move the next control by 8px (D48 options A, B, C1 and C2, pictures in execute/d48-options/)",
     "R03-grid|div bg-surface-elevated hover:bg-surface-hover transition-colors duration-75": "89.6-46: house ring at src/app/components/heatmap/WriteCell.tsx",
     "R03|div bg-surface-elevated hover:bg-surface-hover transition-colors duration-75": "89.6-46: house ring at src/app/components/heatmap/WriteCell.tsx",
-    "R05-event|a rounded-sm px-1 -mx-1 text-content-link": "89.6-46: G2 side room at src/app/gameDetail/page.js",
-    "R05-event|button mt-3 text-sm text-content-link hover:text-content-link-hover": "89.6-46: house ring at src/app/gameDetail/page.js",
-    "R05-game|a rounded-sm px-1 -mx-1 text-content-link": "89.6-46: G2 side room at src/app/gameDetail/page.js",
-    "R05-game|a text-content-primary hover:text-content-link hover:underline": "89.6-46: house ring at src/app/gameDetail/page.js",
-    "R05-game|button md:hidden mt-1 inline-flex min-h-11": "89.6-46: house ring at src/app/gameDetail/page.js",
-    "R05-game|button text-content-link hover:text-content-link-hover text-sm mt-1": "89.6-46: house ring at src/app/gameDetail/page.js",
     "R07-suggestions-failed|button ml-auto shrink-0 inline-flex items-center": "89.6-46: G4 inset at src/app/components/QuickSuggestions.js; 89.6-46: G2 side room at src/app/components/QuickSuggestions.js",
     "R07-suggestions|button inline-flex flex-wrap items-center gap-1.5": "89.6-46: house ring at src/app/components/QuickSuggestions.js",
     "R07-suggestions|button text-sm text-content-link hover:underline whitespace-nowrap": "89.6-46: house ring at src/app/components/QuickSuggestions.js",
@@ -47,7 +41,6 @@
     "src/app/components/FeedbackButton.js|button|Send feedback": "89.6-34: reader item — the floating feedback button (src/app/components/FeedbackButton.js, a fixed Button over page content) draws the house ring, but the ground walk stops at its fixed, transparent wrapper (no opaque surface outside the control), so the census prints not-house at 1280 x 800 dark; read the painted ring over the grounds it floats over and route any miss",
     "src/app/components/createEvent.js|ring|active:opacity-75 bg-surface-elevated disabled:cursor-not-allowed disabled:opacity-50 focus-visible:focus-ring focus:outline-hidden hover:bg-surface-hover min-h-11 min-w-11 px-2 py-1 rounded-sm text-content-secondary text-sm": "89.6-46: G4 inset at src/app/components/createEvent.js",
     "src/app/components/createEvent.js|ring|active:opacity-75 bg-surface-elevated disabled:cursor-not-allowed disabled:opacity-50 focus-visible:focus-ring focus:outline-hidden hover:bg-surface-hover min-h-11 px-2 py-1 rounded-sm text-content-secondary text-xs": "89.6-46: G4 inset at src/app/components/createEvent.js",
-    "src/app/gameDetail/page.js|ring|focus-visible:focus-ring focus:outline-hidden hover:underline inline-flex items-center md:min-h-0 min-h-11 text-content-link": "89.6-46: G1 radius at src/app/gameDetail/page.js; 89.6-46: G2 side room at src/app/gameDetail/page.js",
     "src/app/components/CalendarMonthView.js|ring|-mx-1 focus-visible:focus-ring-inset focus:outline-hidden px-1 rounded-sm": "89.6-46: owner look item — the month grid day number (CalendarMonthView.js): its inset ring sat on the digits (ink to ring -2px, every census cell), the house form (px-1 -mx-1 in the cell's 4px padding, built, identity 0.00px) gives 2px of the 5.5px G2 asks, and 8px of padding would reach 4px past the cell into the grid's 4px gap, or the outset ring would change the ring's shape in every day cell",
     "src/app/components/GroupLibrary.js|ring|active:opacity-75 focus-visible:focus-ring focus:outline-hidden hover:text-content-link-hover hover:underline max-w-full ml-1 rounded-sm text-content-link": "89.6-46: owner look item — and N more in the Library owner line (GroupLibrary.js): G2 ink to ring 2px in every census cell on R07-library-open (G1 fixed), the house form overlaps the owner name before it by 4px (their gap is ml-1, 4px, and each needs 4px: the large-text sweep failed on it at the 215 x 466 zoom, CI run 46291133403), and a gap wide enough for both would move the words 4px right at normal text"
   },
@@ -86,6 +79,8 @@
     "src/app/about/page.js|ring|focus-visible:focus-ring focus:outline-hidden hover:text-content-accent-hover rounded-sm text-content-accent underline": "R02#1@320x568-dark-200",
     "src/app/privacy/page.js|ring|focus-visible:focus-ring focus:outline-hidden hover:text-content-accent-hover rounded-sm text-content-accent underline": "R12#1@320x568-dark-200",
     "src/app/terms/page.js|ring|focus-visible:focus-ring focus:outline-hidden hover:text-content-accent-hover rounded-sm text-content-accent underline": "R15#1@320x568-dark-200",
-    "src/app/components/grouplist.js|ring|focus-visible:focus-ring-inset min-h-11": "R01-empty#3@320x568-dark-200"
+    "src/app/components/grouplist.js|ring|focus-visible:focus-ring-inset min-h-11": "R01-empty#3@320x568-dark-200",
+    "src/app/gameDetail/page.js|ring|-mx-1 box-decoration-clone focus-visible:focus-ring focus:outline-hidden hover:text-content-link-hover px-1 rounded-sm text-content-link transition-colors": "R05-event#2@320x568-dark-200",
+    "src/app/groupPlanning/page.js|ring|-mx-1 box-decoration-clone focus-visible:focus-ring focus:outline-hidden hover:text-content-link-hover px-1 rounded-sm text-content-link transition-colors": "R08#1@320x568-dark-200"
   }
 }

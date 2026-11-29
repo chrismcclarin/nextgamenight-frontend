@@ -2685,7 +2685,7 @@ export default function GameDetailPage() {
                         heading-count pin, which is bookkeeping; the pin moved with this, review r2 #180). */}
                     <Heading ref={withdrawalTitleRef} level={2} size="heading" className="text-content-primary mb-2">{title}</Heading>
                     <p className="text-content-secondary mb-6">{detail}</p>
-                    <Link href="/" className="text-content-link hover:underline inline-flex min-h-11 items-center md:min-h-0 focus:outline-hidden focus-visible:focus-ring">
+                    <Link href="/" className="text-content-link hover:underline inline-flex min-h-11 items-center md:min-h-0 focus:outline-hidden focus-visible:focus-ring rounded-sm px-1 -mx-1">
                         ← Back to Home
                     </Link>
                 </div>
@@ -2704,6 +2704,11 @@ export default function GameDetailPage() {
     // negative-margin compensation (the 44px target would overlap the line above it). REJECTED (c):
     // flooring only the event helper's link (four identical sibling links left under the floor, with
     // no owner). The words are unchanged.
+    // AMENDED Phase 89.6-46: owner pick O-1 = B, 2026-11-22 ('Two-colour ring, 2px: a thin inner band plus a darker outer
+    // ring'); DECISION Phase 89.6-46 (ring-game-4): the five links take G1 rounded-sm and G2 side room paid back by a
+    // negative margin (px-1 -mx-1) OVER a square ring tight on the words — measured radius 0 and ink to ring L2 R2 on
+    // S22-no-game in every census cell (rule 10). The pay-back is HORIZONTAL only; REJECTED (b) above is the vertical
+    // compensation of the 44px floor and still stands. Changing this is a decision, not a cleanup.
     // The "Game not found" screen: a MOVE of the branch that sat after the 88-25 game gate, now also
     // reached by a rejected game id (no request made, so `userScope` is still 'none' and the
     // scope-aware link below reads Home).
@@ -2718,16 +2723,16 @@ export default function GameDetailPage() {
                         as before. */}
                     {group_id ? (
                         (userScope === 'group-member' || userScope === 'pending') ? (
-                            <Link href={`/groupHomePage?id=${group_id}`} className="text-content-link hover:underline inline-flex min-h-11 items-center md:min-h-0 focus:outline-hidden focus-visible:focus-ring">
+                            <Link href={`/groupHomePage?id=${group_id}`} className="text-content-link hover:underline inline-flex min-h-11 items-center md:min-h-0 focus:outline-hidden focus-visible:focus-ring rounded-sm px-1 -mx-1">
                                 ← Back to Group
                             </Link>
                         ) : (
-                            <Link href="/" className="text-content-link hover:underline inline-flex min-h-11 items-center md:min-h-0 focus:outline-hidden focus-visible:focus-ring">
+                            <Link href="/" className="text-content-link hover:underline inline-flex min-h-11 items-center md:min-h-0 focus:outline-hidden focus-visible:focus-ring rounded-sm px-1 -mx-1">
                                 ← Back to Home
                             </Link>
                         )
                     ) : (
-                        <Link href="/" className="text-content-link hover:underline inline-flex min-h-11 items-center md:min-h-0 focus:outline-hidden focus-visible:focus-ring">
+                        <Link href="/" className="text-content-link hover:underline inline-flex min-h-11 items-center md:min-h-0 focus:outline-hidden focus-visible:focus-ring rounded-sm px-1 -mx-1">
                             ← Back to Home
                         </Link>
                     )}
@@ -2748,7 +2753,7 @@ export default function GameDetailPage() {
             <div className="flex items-center justify-center min-h-screen">
                 <div className="text-center">
                     <p className="text-content-secondary mb-4">No game selected</p>
-                    <Link href="/" className="text-content-link hover:underline inline-flex min-h-11 items-center md:min-h-0 focus:outline-hidden focus-visible:focus-ring">
+                    <Link href="/" className="text-content-link hover:underline inline-flex min-h-11 items-center md:min-h-0 focus:outline-hidden focus-visible:focus-ring rounded-sm px-1 -mx-1">
                         ← Back to Home
                     </Link>
                 </div>
@@ -2798,7 +2803,12 @@ export default function GameDetailPage() {
                     mx-2), so crumbs that fit on one line sit where they sat; a crumb that does not fit
                     moves to the next line as a unit, 4px lower than a wrapped text line was (the block's
                     row gap). Each link's rounded-sm px-1 -mx-1 gives its ring a 4px gutter at no cost in
-                    width. */}
+                    width.
+                    DECISION Phase 89.6-46 (ring-night-2): the group crumb (here and in the game view) adds
+                    box-decoration-clone, so a group name that wraps keeps that gutter on every line, OVER the
+                    unwrapped form, whose wrapped name read ink to ring L2 R2 on R05-event and R05-game at 320 x 568 /
+                    200% (owner pick O-1 B, 2026-11-22; rule 10). Home never wraps and is left as it was. One line at
+                    normal text, so nothing moves there. Changing this is a decision, not a cleanup. */}
                 <nav aria-label="Breadcrumb" className="mb-4 text-sm bg-surface-elevated px-edge-card py-2 rounded-lg inline-block max-w-full wrap-break-word min-w-0">
                     <div className="bb-crumbs">
                         <span>
@@ -2817,7 +2827,7 @@ export default function GameDetailPage() {
                             <span>
                                 <span aria-hidden="true" className="text-content-muted mr-2">{'>'}</span>
                                 {(userScope === 'group-member' || userScope === 'pending') ? (
-                                    <Link href={`/groupHomePage?id=${effectiveGroupId}`} className="rounded-sm px-1 -mx-1 text-content-link hover:text-content-link-hover transition-colors focus:outline-hidden focus-visible:focus-ring">
+                                    <Link href={`/groupHomePage?id=${effectiveGroupId}`} className="rounded-sm px-1 -mx-1 box-decoration-clone text-content-link hover:text-content-link-hover transition-colors focus:outline-hidden focus-visible:focus-ring">
                                         {singleEvent.Group.name}
                                     </Link>
                                 ) : (
@@ -3137,11 +3147,15 @@ export default function GameDetailPage() {
                                 );
                             })}
                         </div>
+                        {/* DECISION Phase 89.6-46 (ring-night-1): shared focus-ring utility, G1 rounded-sm and G2 side room paid
+                            back by a negative margin (px-1 -mx-1) OVER the browser's own outline plan 13 missed — measured
+                            not-house on R05-event in every census cell (owner pick O-1 B, 2026-11-22; rule 10). Changing this
+                            is a decision, not a cleanup. */}
                         {participants.length > 5 && (
                             <button
                                 type="button"
                                 onClick={() => setShowAllParticipants(true)}
-                                className="mt-3 text-sm text-content-link hover:text-content-link-hover"
+                                className="mt-3 text-sm text-content-link hover:text-content-link-hover rounded-sm px-1 -mx-1 focus:outline-hidden focus-visible:focus-ring"
                             >
                                 See all ({participants.length}) →
                             </button>
@@ -3835,7 +3849,7 @@ export default function GameDetailPage() {
                                    Group), chosen OVER the shipped singleEvent read alone (always empty
                                    here, so the crumb always said "Group") and OVER a new group read
                                    for one word. A group with no night at all still reads "Group". */
-                                <Link href={`/groupHomePage?id=${group_id}`} className="rounded-sm px-1 -mx-1 text-content-link hover:text-content-link-hover transition-colors focus:outline-hidden focus-visible:focus-ring">
+                                <Link href={`/groupHomePage?id=${group_id}`} className="rounded-sm px-1 -mx-1 box-decoration-clone text-content-link hover:text-content-link-hover transition-colors focus:outline-hidden focus-visible:focus-ring">
                                     {singleEvent?.Group?.name || gameViewGroupName || 'Group'}
                                 </Link>
                             ) : singleEvent?.Group?.name ? (
@@ -3899,6 +3913,11 @@ export default function GameDetailPage() {
                             overflow-wrap token, so nothing scrolls sideways at 320 / 200%.
                             Every tap on a linked title now goes straight to the BGG link.
                             Re-adding a clamp here is a decision, not a cleanup. */}
+                        {/* DECISION Phase 89.6-46 (ring-game-1): the linked game title (here and in the BGG-game twin below) takes the
+                            shared focus-ring utility, G1 rounded-sm and G2 side room paid back by a negative margin on every
+                            line (px-1 -mx-1 box-decoration-clone) OVER the browser's own outline plan 13 missed — measured
+                            not-house on R05-game in every census cell (owner pick O-1 B, 2026-11-22; rule 10). Changing this is
+                            a decision, not a cleanup. */}
                         {/* RESEARCH §C.5 corrects D-04: this is NOT a size-less heading. It is
                             an h1 already at `text-3xl`, i.e. already at Display 30, so the
                             migration is a SPELLING move with no size change. Treating it as the
@@ -3917,7 +3936,7 @@ export default function GameDetailPage() {
                                     href={`https://boardgamegeek.com/boardgame/${game.bgg_id}`}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="text-content-primary hover:text-content-link hover:underline"
+                                    className="text-content-primary hover:text-content-link hover:underline rounded-sm px-1 -mx-1 box-decoration-clone focus:outline-hidden focus-visible:focus-ring"
                                 >
                                     {game.name}
                                 </a>
@@ -3979,7 +3998,7 @@ export default function GameDetailPage() {
                                         href={`https://boardgamegeek.com/boardgame/${game.bgg_id}`}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        className="text-content-primary hover:text-content-link hover:underline"
+                                        className="text-content-primary hover:text-content-link hover:underline rounded-sm px-1 -mx-1 box-decoration-clone focus:outline-hidden focus-visible:focus-ring"
                                     >
                                         {game.name}
                                     </a>
@@ -4017,7 +4036,11 @@ export default function GameDetailPage() {
                                    of the large-text cut check (SPEC A10); the whole text stays one tap away, and
                                    Show More is held at the 44px floor (min-h-11). The 88.9-52 rule against
                                    cutting text to keep a layout tidy is met by that one tap. Changing this is a
-                                   decision, not a cleanup. */
+                                   decision, not a cleanup.
+                                   DECISION Phase 89.6-46 (ring-game-2): Show More takes the shared focus-ring utility OVER
+                                   the browser's own outline plan 13 missed — measured not-house on R05-game in five census
+                                   cells (it is md:hidden, so not at 768 / 200%) (owner pick O-1 B, 2026-11-22; rule 10). Its
+                                   rounded-sm px-1 -mx-1 was already there. Changing this is a decision, not a cleanup. */
                                 <div className="mt-4">
                                     <p
                                         ref={setDescNode}
@@ -4032,7 +4055,7 @@ export default function GameDetailPage() {
                                             onClick={() => setDescExpanded((v) => !v)}
                                             aria-expanded={descExpanded}
                                             aria-controls="game-description"
-                                            className="md:hidden mt-1 inline-flex min-h-11 items-center text-sm text-content-link hover:text-content-link-hover rounded-sm px-1 -mx-1"
+                                            className="md:hidden mt-1 inline-flex min-h-11 items-center text-sm text-content-link hover:text-content-link-hover rounded-sm px-1 -mx-1 focus:outline-hidden focus-visible:focus-ring"
                                         >
                                             {descExpanded ? 'Show Less' : 'Show More'}
                                         </button>
@@ -4526,9 +4549,13 @@ export default function GameDetailPage() {
                                 {userReview.is_recommended && (
                                     <p className="text-sm text-content-status-success">✓ Recommended</p>
                                 )}
+                                {/* DECISION Phase 89.6-46 (ring-game-3): shared focus-ring utility, G1 rounded-sm and G2 side room
+                                    paid back by a negative margin (px-1 -mx-1) OVER the browser's own outline plan 13 missed —
+                                    measured not-house on R05-game in every census cell (owner pick O-1 B, 2026-11-22; rule 10).
+                                    Changing this is a decision, not a cleanup. */}
                                 <button
                                     onClick={() => setShowReviewForm(true)}
-                                    className="text-content-link hover:text-content-link-hover text-sm mt-1"
+                                    className="text-content-link hover:text-content-link-hover text-sm mt-1 rounded-sm px-1 -mx-1 focus:outline-hidden focus-visible:focus-ring"
                                 >
                                     Edit
                                 </button>
