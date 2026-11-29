@@ -1330,12 +1330,18 @@ export default function GroupSettings({ group, user, onClose, onUpdate, userRole
 
                    The caption keeps `aria-hidden="true"` and the button keeps its single
                    `aria-label`, so the name is still announced EXACTLY ONCE (round-3 #30).
-                   `aria-pressed` is unchanged. A decision, not a cleanup. */
+                   `aria-pressed` is unchanged. A decision, not a cleanup.
+                   AMENDED Phase 89.6-46: owner pick O-1 = B, 2026-11-22 ('Two-colour ring, 2px: a thin
+                   inner band plus a darker outer ring'); the sizing pair becomes
+                   w-[calc(100%+0.5rem)] max-w-[4.5rem] with px-1 -mx-1 (ring-settings-1 below): the
+                   button's CONTENT box is still the 64px cell above, so the chip and caption do not
+                   move, and the border box is 8px wider, paid back by the negative margin. */
                 return (
                   <button
                     key={preset.name}
                     onClick={() => handleSelectDefaultColor(preset.name)}
-                    className="group flex w-full max-w-16 min-w-11 min-h-11 flex-col items-center gap-1 rounded-lg focus:outline-hidden focus-visible:focus-ring"
+                    // DECISION Phase 89.6-46 (ring-settings-1): G2 side room paid back by a negative margin (px-1 -mx-1, the width and its cap widened by the same 8px so the content box stays the cell) OVER a ring tight on the caption — measured ink to ring 4.33px left and 4.34px right on Orange at the 215 x 466 zoom cell (D07, D07-shell, D07-leave), under 5.5 (owner pick O-1 B, 2026-11-22; rule 10). Changing this is a decision, not a cleanup.
+                    className="group flex w-[calc(100%+0.5rem)] max-w-[4.5rem] -mx-1 px-1 min-w-11 min-h-11 flex-col items-center gap-1 rounded-lg focus:outline-hidden focus-visible:focus-ring"
                     // aria-label ONLY — a title alongside it becomes the accessible
                     // description and gets read as a second "Red" (round-3 #30, the
                     // "announced exactly ONCE" acceptance item). Sighted users have

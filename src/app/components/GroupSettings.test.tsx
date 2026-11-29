@@ -1362,3 +1362,16 @@ describe('Phase 88.6.1-43 — pressed controls stay focusable (W016 rows 10-11, 
     await waitFor(() => expect(screen.queryByRole('dialog', { name: DELETE_DIALOG })).toBeNull());
   });
 });
+
+describe('the colour swatches ring (89.6-46)', () => {
+  it('each swatch draws the house ring with 4px of side room paid back by a negative margin, its content box still the 64px cell (89.6-46 ring pin)', () => {
+    renderSettings();
+    for (const name of ['Red', 'Orange', 'Rose']) {
+      const swatch = screen.getByRole('button', { name });
+      expectFocusRing(swatch, name);
+      const tokens = swatch.className.split(/\s+/);
+      for (const token of ['px-1', '-mx-1', 'w-[calc(100%+0.5rem)]', 'max-w-[4.5rem]', 'rounded-lg']) expect(tokens, name).toContain(token);
+      expect(tokens, `${name}: the old sizing pair`).not.toContain('max-w-16');
+    }
+  });
+});
