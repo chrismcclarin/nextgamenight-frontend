@@ -11,6 +11,7 @@ import { isFocusLost, focusElement, focusPageFloor } from '../../components/ui/f
 import { BUSY_HELD_CLASSES, BUSY_SPINNER_CLASSES } from '../../components/ui/Button';
 import { Spinner } from '../../components/ui/Spinner';
 import { useDelayedSpinner } from '../../components/ui/useDelayedSpinner';
+import { revealTabInStrip } from '../../lib/hooks/useScrollEdges';
 
 /** Stable empty list, so the held slot descriptor compares by identity across commits. */
 const NO_SUGGESTIONS = [];
@@ -161,7 +162,23 @@ function QuickSuggestionsSlot({ desired, retrying, onSelectGame, onBrowseMore, o
   // S4w-raw (89.6-47): true exactly while the Try again link's delayed spinner shows (marker at the link).
   const retryHeld = useDelayedSpinner(retrying);
   const slotRef = useRef(null);
+  const stripRef = useRef(null);
   const prevKindRef = useRef(shown.kind);
+  // DECISION Phase 89.6-46 (ring-suggestions-5): a chip that takes KEYBOARD focus while partly outside the
+  // strip is brought into view by the one shared strip helper, revealTabInStrip in
+  // src/lib/hooks/useScrollEdges.ts ("export function revealTabInStrip("), OVER leaving it where it is (the browser scrolls a focused chip only when it is wholly
+  // hidden, so a chip partly past the strip's edge kept its ring cut: measured 68 and 158px on the right at 375 x
+  // 667 and 244 and 429px at 768 x 1024 / 200% on R07-suggestions and R08-suggestions, local census) and OVER
+  // scrolling on every focus (a tap on a part-hidden chip would scroll the strip at normal text). The
+  // :focus-visible test keeps a tap unchanged: a button matches it after keyboard input, not after a tap. The
+  // Library chips do the same: src/app/components/GroupLibrary.js ("DECISION Phase 89.6-46 (ring-library-1)").
+  // Changing this is a decision, not a cleanup.
+  const revealChipByKeyboard = (e) => {
+    const chip = e.currentTarget;
+    let byKeyboard = false;
+    try { byKeyboard = chip.matches(':focus-visible'); } catch { byKeyboard = false; }
+    if (byKeyboard && stripRef.current) revealTabInStrip(stripRef.current, chip);
+  };
 
   /* DECISION Phase 88.9-43 D13c: when a retry settles and the Try again link unmounts under focus,
      focus moves to the slot's first control (the first chip), else the shared floor — chosen OVER
@@ -209,19 +226,26 @@ function QuickSuggestionsSlot({ desired, retrying, onSelectGame, onBrowseMore, o
     <div ref={slotRef} data-testid="quick-suggestions-slot" className="flex flex-wrap content-start items-stretch gap-2 pb-1 min-h-[calc(--spacing(11)*2+--spacing(2)+--spacing(1))]">
       {shown.kind === 'chips' ? (
         <>
-          <div className="flex items-center gap-2 overflow-x-auto flex-nowrap flex-1 min-w-0 basis-full @max-[12rem]/dialog:flex-wrap @max-[12rem]/dialog:overflow-visible">
+          <div ref={stripRef} className="flex items-center gap-2 overflow-x-auto flex-nowrap flex-1 min-w-0 basis-full @max-[12rem]/dialog:flex-wrap @max-[12rem]/dialog:overflow-visible">
             {shown.suggestions.map((game) => (
               <button
                 key={game.id}
                 type="button"
                 onClick={() => onSelectGame({ id: game.id, name: game.name })}
+                onFocus={revealChipByKeyboard}
                 /* 44px FLOOR (round-3 #179, UI-SPEC §3.5). This chip is the surface's PRIMARY
                    action and measured 34px — 24 (thumbnail) + 8 (`py-1` x2) + 2 (border) — against
                    the phone-forward tenet's "44x44 is a floor, not a target, and it applies to
                    primary CTAs". `min-h-11` with `inline-flex items-center`; the content is
                    unchanged and just gains leading. This token is ALSO the slot's own floor
                    above, so raising it re-derives the slot and breaks no height constant. */
-                className="inline-flex flex-wrap items-center gap-1.5 min-h-11 px-2 py-1 border border-line rounded-full bg-surface-card hover:bg-surface-hover transition-colors cursor-pointer shrink-0 max-w-full"
+                /* DECISION Phase 89.6-46 (ring-suggestions-1): G4, the shared inset ring (focus-ring-inset), OVER the
+                   browser's own outline plan 13 missed (auto 1px, measured not-house on R07-suggestions, R08-suggestions
+                   and D22 in every census cell) and OVER the outset ring its container cuts: the strip scrolls sideways
+                   (overflow-x-auto, so it clips both axes) and is exactly one 44px chip tall, so an outset ring's top
+                   and bottom 4px would lie outside its window (owner pick O-1 B, 2026-11-22; rule 10). The chip's full
+                   radius meets G1. Changing this is a decision, not a cleanup. */
+                className="inline-flex flex-wrap items-center gap-1.5 min-h-11 px-2 py-1 border border-line rounded-full bg-surface-card hover:bg-surface-hover transition-colors cursor-pointer shrink-0 max-w-full focus:outline-hidden focus-visible:focus-ring-inset"
                 title={game.name}
               >
                 {/* DECISION Phase 88.6-39 (T-88.6-111): the BGG thumbnail moves to `SafeImage` —
@@ -319,7 +343,12 @@ function QuickSuggestionsSlot({ desired, retrying, onSelectGame, onBrowseMore, o
                RECORDED REJECTED (minimum compliance): `min-h-6` here alone, which satisfies AA but
                would need a declared sub-44 exemption, would leave the two controls in one flex row
                at mismatched heights, and would leave the chips — the primary action — at 34px. */
-            className="text-sm text-content-link hover:underline whitespace-nowrap shrink-0 px-1 min-h-11 inline-flex items-center"
+            /* DECISION Phase 89.6-46 (ring-suggestions-2): shared focus-ring utility and G1 rounded-sm OVER the
+               browser's own outline plan 13 missed — measured not-house on R07-suggestions, R08-suggestions and D22 in
+               every census cell (owner pick O-1 B, 2026-11-22; rule 10). Its px-1 already gives G2's 6px (4 of
+               padding and the 2px offset), so no side room is added and nothing moves. Changing this is a decision,
+               not a cleanup. */
+            className="text-sm text-content-link hover:underline whitespace-nowrap shrink-0 px-1 min-h-11 inline-flex items-center rounded-sm focus:outline-hidden focus-visible:focus-ring"
           >
             Browse more
           </button>
@@ -385,7 +414,12 @@ function QuickSuggestionsSlot({ desired, retrying, onSelectGame, onBrowseMore, o
         // DECISION Phase 89.6-39 (O-M1-bare): the empty / failed suggestions box keeps its 8px side edge as a calc on the card token, chosen OVER the 12px card edge (a look change at normal text, not on the pick page; offered at look 2 as owner item L-39a) and OVER a new 8px token for one box. Pixel-identical at normal text, held at 8px at 200% text (owner pick O-M1 = D, HR-9 per SPEC A9). Changing this is a decision, not a cleanup.
         <div
           data-testid={shown.kind === 'failed' ? 'quick-suggestions-failed' : 'quick-suggestions-empty'}
-          className="flex-1 min-w-0 min-h-11 flex items-center gap-2 border-2 border-dashed border-line rounded-card px-[calc(var(--spacing-edge-card)_-_4px)]"
+          /* DECISION Phase 89.6-46 (ring-suggestions-4): the box wraps (flex-wrap), so Try again takes a line of
+             its own under the failed line when both do not fit, OVER a row that runs out of the dialog: at 320 x 568
+             with 200% text the line (148px) and Try again (103px) needed 267px in 226px and the button ran 23px past
+             the dialog's window (WCAG 1.4.10). At normal text both fit on one line, so nothing moves there. Changing
+             this is a decision, not a cleanup. */
+          className="flex-1 min-w-0 min-h-11 flex flex-wrap items-center gap-2 border-2 border-dashed border-line rounded-card px-[calc(var(--spacing-edge-card)_-_4px)]"
         >
           <p className="text-xs text-content-muted italic">
             {shown.kind === 'failed'
@@ -398,7 +432,13 @@ function QuickSuggestionsSlot({ desired, retrying, onSelectGame, onBrowseMore, o
               onClick={onRetry}
               aria-disabled={retrying || undefined}
               aria-label={retrying ? 'Try again, retrying' : undefined}
-              className={`ml-auto shrink-0 inline-flex items-center min-h-11 text-xs font-bold text-content-accent aria-disabled:text-content-muted underline underline-offset-2 rounded-sm focus:outline-hidden focus-visible:focus-ring${retryHeld ? ` ${BUSY_HELD_CLASSES}` : ''}`}
+              /* DECISION Phase 89.6-46 (ring-suggestions-3): G2 side room paid back on the RIGHT only (px-1 -mr-1)
+                 OVER the house px-1 -mx-1 — ml-auto holds Try again right with an auto start margin that a utility
+                 -mx-1 would replace — measured ink to ring L2 R2 on R07-suggestions-failed in every census cell
+                 (owner pick O-1 B, 2026-11-22; rule 10). Its 23px cut at 320 x 568 / 200% is fixed by the box below
+                 wrapping, not by G4 (the routed form): the button's whole box ran 23px past the dialog's window, which
+                 no inset ring can bring back. Changing this is a decision, not a cleanup. */
+              className={`ml-auto shrink-0 inline-flex items-center min-h-11 text-xs font-bold text-content-accent aria-disabled:text-content-muted underline underline-offset-2 rounded-sm focus:outline-hidden focus-visible:focus-ring px-1 -mr-1${retryHeld ? ` ${BUSY_HELD_CLASSES}` : ''}`}
             >
               <span>Try again</span>
               {retryHeld ? <Spinner className={BUSY_SPINNER_CLASSES} /> : null}
