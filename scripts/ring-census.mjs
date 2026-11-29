@@ -41,9 +41,10 @@
 //       plus the literals written beside it in the same cn() call or array that are wholly on the
 //       stop; those literals never break a tie. See the AMENDED note in the join.)
 //   (2) button: the static Button rows whose key is the stop's accessible name and whose
-//       narrowing tokens are all in the stop's class list, kept only when maximal (a row whose
-//       narrowing is a strict subset of another candidate's is dropped; Phase 89.6-45 D62
-//       continuation). One row: credited. More: ambiguous.
+//       narrowing tokens are all in the stop's class list, kept only when maximal (a CLOSED row,
+//       static className and variant, whose narrowing is a strict subset of another candidate's is
+//       dropped; an open row never is; Phase 89.6-45 D62 continuation). One row: credited. More:
+//       ambiguous.
 //   (3) checkbox: the checkbox rows whose key is the stop's aria-label, id or name.
 // A red line is printed per failed rule per credited row id; a stop that credited no row uses the
 // unmatched id <surface id>|<tag> <first 4 class tokens> (masked like every string from the page).
@@ -230,6 +231,9 @@ export function extractRows(files, buttonVariants) {
           if (!label) addDynamic(file, 'button', counters);
           else {
             const narrowing = [];
+            // Open: a className or variant written as an expression, so the row's classes at run time
+            // are not all known here (the join never drops an open row for a closed one; D62 continuation).
+            const open = (attrs.has('className') && staticAttr(attrs.get('className')) === undefined) || (attrs.has('variant') && staticAttr(attrs.get('variant')) === undefined);
             if (buttonVariants?.base) narrowing.push(buttonVariants.base);
             if (attrs.has('variant')) {
               const variant = staticAttr(attrs.get('variant'));
@@ -245,8 +249,11 @@ export function extractRows(files, buttonVariants) {
             const id = `${file}|button|${key}`;
             // Two Buttons of one file with one label are one row; the looser narrowing is kept.
             const before = rows.get(id);
-            if (!before) rows.set(id, { id, path: file, kind: 'button', key, narrowing: [...new Set(narrowing)] });
-            else before.narrowing = before.narrowing.filter((token) => narrowing.includes(token));
+            if (!before) rows.set(id, { id, path: file, kind: 'button', key, narrowing: [...new Set(narrowing)], open });
+            else {
+              before.narrowing = before.narrowing.filter((token) => narrowing.includes(token));
+              before.open = before.open || open;
+            }
           }
         }
         if (staticAttr(attrs.get('type')) === 'checkbox') {
@@ -336,7 +343,7 @@ export function joinResults(list, rawSurfaces) {
   const surfaces = rawSurfaces.map(maskDeep);
   const staticRows = [...list.rows.values()].filter((row) => !row.dynamic);
   const ringRows = staticRows.filter((row) => row.kind === 'ring').map((row) => ({ row, key: row.key.map(mask), siblings: (row.siblings ?? []).map((literal) => literal.map(mask)) }));
-  const buttonRows = staticRows.filter((row) => row.kind === 'button').map((row) => ({ row, key: mask(row.key), narrowing: row.narrowing.map(mask) }));
+  const buttonRows = staticRows.filter((row) => row.kind === 'button').map((row) => ({ row, key: mask(row.key), narrowing: row.narrowing.map(mask), open: row.open === true }));
   const checkboxRows = staticRows.filter((row) => row.kind === 'checkbox').map((row) => ({ row, key: mask(row.key) }));
 
   const present = new Set();
@@ -415,12 +422,16 @@ export function joinResults(list, rawSurfaces) {
         const label = labelOf(stop);
         if (label !== '') {
           // AMENDED Phase 89.6-45 (D62 continuation): maximal narrowing, as rule (1) keeps maximal
-          // keys: a candidate whose narrowing tokens are a strict subset of another candidate's is
-          // dropped (the other one's extra tokens, a className of its own, are on the stop). An
-          // equal tie stays ambiguous.
+          // keys: a CLOSED candidate (static className and variant) whose narrowing tokens are a
+          // strict subset of another candidate's is dropped, since the other one's extra tokens are
+          // on the stop and a closed row cannot draw them. An open candidate (className or variant an
+          // expression) is never dropped: its tokens at run time are unknown (CI runs 46218593244 and
+          // 46218600560: the group invite page's own Go Home lost to two closed rows). An equal tie
+          // stays ambiguous.
           let buttonCandidates = buttonRows.filter((candidate) => candidate.key === label && candidate.narrowing.every((token) => ownClasses.has(token)));
           buttonCandidates = buttonCandidates.filter(
             (candidate) =>
+              candidate.open ||
               !buttonCandidates.some((other) => other !== candidate && other.narrowing.length > candidate.narrowing.length && candidate.narrowing.every((token) => other.narrowing.includes(token))),
           );
           if (buttonCandidates.length === 1) credited.push(buttonCandidates[0].row.id);
@@ -793,6 +804,19 @@ function selfTest() {
   const leaveOf = (classes) => [...joinResults(leaves, surfaceOf([stop(1, { classes, text: 'Leave Group' })])).present];
   check('(xiii) a Leave Group stop with ml-auto credits the className Button row', leaveOf(['btn', 'btn-danger', 'ml-auto']), ['src/app/members.js|button|Leave Group']);
   check('(xiii) a Leave Group stop without ml-auto credits the plain Button row', leaveOf(['btn', 'btn-danger']), ['src/app/settings.js|button|Leave Group']);
+  // (xv) a Button whose className or variant is an expression is open: its classes at run time are
+  // unknown, so a closed row with more static tokens never drops it. CI runs 46218593244 and
+  // 46218600560 credited the group invite page's own Go Home (R11-preview-failed) to nobody but the
+  // accept and restore pages, whose static className="w-full text-center" it also renders.
+  const homes = extractRows(
+    [
+      file('src/app/invite/group/page.js', "export const G = () => <Button asChild variant={failed ? 'secondary' : 'primary'} className={failed ? 'w-full text-center mt-3' : 'w-full text-center'}>Go Home</Button>;"),
+      file('src/app/restore/page.tsx', 'export const R = () => <Button asChild variant="primary" className="w-full text-center">Go Home</Button>;'),
+    ],
+    variants,
+  );
+  const homeJoin = joinResults(homes, surfaceOf([stop(1, { tag: 'a', classes: ['btn', 'btn-primary', 'w-full', 'text-center'], text: 'Go Home' })]));
+  check('(xv) an open Button row is never dropped for a closed row with more tokens', [[...homeJoin.present], linesOf(homeJoin.lines, 'ambiguous:').length], [[], 1]);
   // (vi) a Button stop credits its Button row and the Button ring row: two kinds, no ambiguity.
   const saveFiles = [file('src/components/ui/Button.tsx', FIXTURE_BUTTON), file('src/app/save.js', 'export const S = () => <Button>Save</Button>;')];
   const saveJoin = joinResults(extractRows(saveFiles, variants), surfaceOf([stop(1, { classes: ['btn', 'btn-primary', 'focus:outline-hidden', 'focus-visible:focus-ring'], text: 'Save' })]));
