@@ -31,7 +31,7 @@ import { join } from 'node:path';
 
 import { test, expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 
-import { assertTheme, forceLightMode, settleUntilQuiet } from './support/contrast';
+import { assertTheme, contrastRatio, forceLightMode, samplePaintedPixel, settleUntilQuiet } from './support/contrast';
 import { expectNoApiWrites, settleAnimations } from './support/inFlight';
 import { ALL_ROWS, FULL_CELLS, applySweepCell, sweepWriteGuard, type SurfaceRow, type SweepCell } from './support/largeTextSurfaces/index';
 import { BROWSE_GAMES, isSuggestionsRead } from './support/largeTextSurfaces/browse';
@@ -1185,6 +1185,8 @@ interface StopRecord extends Omit<StopRead, 'state' | 'checkbox'> {
   notHouse?: string;
   outlineStyle?: string;
   boxShadow?: string;
+  /** A checkbox stop's ring read in painted pixels (see the checkbox-ring-read marker). */
+  checkboxRing?: CheckboxRing;
 }
 
 interface CellWalk {
@@ -1371,6 +1373,89 @@ async function quietList(page: Page, scope: Locator): Promise<string[]> {
   return keys;
 }
 
+interface CheckboxRing {
+  /** The highest ratio of a ring pixel's focused colour against its own blurred colour; null when no pixel changed. */
+  best: number | null;
+  /** The blurred colour at the best pixel. */
+  ground: string | null;
+  /** The focused colours of every ring pixel. */
+  tones: string[];
+  /** The side of the box the ray that read the ring lies on (left only when the right ray changed nothing). */
+  side: 'right' | 'left';
+}
+
+const hexOf = ([r, g, b]: [number, number, number]): string => `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+const sameBox = (a: { x: number; y: number; width: number; height: number } | null, b: { x: number; y: number; width: number; height: number } | null): boolean =>
+  a !== null && b !== null && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
+
+// DECISION Phase 89.6-49 (checkbox-ring-read): the browser checkbox focus ring is read in painted pixels on one ray beside the box, counting as ring only the pixels that change between the blurred and the focused capture at the same spot, each against the blurred pixel there, OVER its computed outline colour and OVER a fixed ground pixel. outline-style auto paints a two-tone ring that no computed value shows (plan 31 recorded only the colour), and a fixed ground pixel can land on a label letter, which would pass as ring or ground and give a false pass (P4). Checkboxes keep the browser ring by owner pick O-1b c, so its contrast can be known only as painted. Changing this is a decision, not a cleanup.
+// AMENDED Phase 89.6-49 (left ray): when the ray right of the box changes nothing, a second ray LEFT of it is read, OVER failing on the right ray alone. Focus scrolls a checkbox in a sideways-scrolling grid flush against the scroll box's right edge, which clips the ring on that side only: locally on R03 at 375 and at the 215 zoom cell, three day checkboxes read no change on the right ray while their neighbours read 13.85 (dark) and 19.03 (light). A ring clipped at an edge is the cut rule's business, not a contrast floor's.
+/**
+ * Read a focused checkbox's ring on one horizontal ray at its vertical centre, 1 to 10 CSS px
+ * outside its right edge (then its left edge, see the left-ray amendment): first the focused
+ * capture, then the checkbox is blurred, the page settles and the same coordinates are captured
+ * again. The box is read again after each capture, as
+ * e2e/support/contrast.ts ("export async function sampleBottomCentrePixel(") does; if it moved,
+ * the checkbox is focused again and both captures are taken again. A pixel whose colour changes by
+ * more than 2 in any channel is ring; each ring pixel's ground is its own blurred pixel. Focus is
+ * not put back: the walk moves on to its next element.
+ */
+async function readCheckboxRing(page: Page, control: Locator, settle: (anchor: Locator) => Promise<void>): Promise<CheckboxRing> {
+  const refocus = async (): Promise<void> => {
+    // Focus it again as the walk does (Shift, then focus).
+    await page.keyboard.press('Shift');
+    await control.evaluate((el) => (el as HTMLElement).focus());
+    await settle(control);
+  };
+  const right = await readCheckboxRay(page, control, settle, 'right', refocus);
+  if (right.best !== null) return right;
+  await refocus();
+  return readCheckboxRay(page, control, settle, 'left', refocus);
+}
+
+async function readCheckboxRay(page: Page, control: Locator, settle: (anchor: Locator) => Promise<void>, side: 'right' | 'left', refocus: () => Promise<void>): Promise<CheckboxRing> {
+  const seen: string[] = [];
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const box = await control.boundingBox();
+    if (!box) throw new Error('the checkbox has no box');
+    const view = await page.evaluate(() => ({ w: window.innerWidth, h: window.innerHeight }));
+    const y = Math.floor(box.y + box.height / 2);
+    const xs = (side === 'right' ? Array.from({ length: 10 }, (_, i) => Math.ceil(box.x + box.width) + i) : Array.from({ length: 10 }, (_, i) => Math.floor(box.x) - 1 - i)).filter((x) => x >= 0 && x < view.w);
+    seen.push(`${side} box ${Math.round(box.x)},${Math.round(box.y)} ${Math.round(box.width)}x${Math.round(box.height)} in ${view.w}x${view.h}`);
+    if (y < 0 || y >= view.h || xs.length === 0) throw new Error(`the ray beside the checkbox is outside the window (${seen.join('; ')})`);
+    const focused: Array<[number, number, number]> = [];
+    for (const x of xs) focused.push(await samplePaintedPixel(page, x, y));
+    const mid = await control.boundingBox();
+    await control.evaluate((el) => (el as HTMLElement).blur());
+    await settle(control);
+    const blurred: Array<[number, number, number]> = [];
+    for (const x of xs) blurred.push(await samplePaintedPixel(page, x, y));
+    const after = await control.boundingBox();
+    if (sameBox(box, mid) && sameBox(box, after)) {
+      let best: number | null = null;
+      let ground: string | null = null;
+      const tones = new Set<string>();
+      xs.forEach((_, i) => {
+        const on = focused[i];
+        const off = blurred[i];
+        if (!on.some((v, c) => Math.abs(v - off[c]) > 2)) return;
+        const tone = hexOf(on);
+        const under = hexOf(off);
+        tones.add(tone);
+        const ratio = contrastRatio(tone, under);
+        if (ratio !== null && (best === null || ratio > best)) {
+          best = ratio;
+          ground = under;
+        }
+      });
+      return { best: best === null ? null : Math.round((best as number) * 100) / 100, ground, tones: [...tones], side };
+    }
+    // The box moved: focus it again and take both captures again.
+    await refocus();
+  }
+  throw new Error(`the checkbox kept moving, so no ray could be tied to it (${seen.join('; ')})`);
+}
+
 /** Give every tabbable element of the scope the keyboard focus in turn and measure each stop. */
 async function walkCell(page: Page, testInfo: TestInfo, row: CensusRow, reached: { root: Locator; dialog?: Locator }, cell: SweepCell): Promise<CellWalk> {
   const scope = reached.dialog ?? reached.root;
@@ -1462,6 +1547,19 @@ async function walkCell(page: Page, testInfo: TestInfo, row: CensusRow, reached:
         const message = maskText(`could not be read: ${firstLine(error)}`).slice(0, 600);
         stop.failures = [{ rule: 'not-house', message }];
         stop.notHouse = message;
+      }
+      if (kind === 'checkbox') {
+        // After measureRow, while the checkbox still holds focus (see the checkbox-ring-read marker).
+        // A reading under measureRow's own ring floor (3:1), or no pixel that changes, is a ratio
+        // failure: the contrast-floor route form, never an owner look item (P4).
+        try {
+          const ring = await readCheckboxRing(page, control, row.clock === 'held' ? settleAnimations : settleUntilQuiet);
+          stop.checkboxRing = ring;
+          if (ring.best === null) stop.failures.push({ rule: 'ratio', message: 'checkbox ring, pixel read: best none against none (no pixel changed within 10 px)' });
+          else if (ring.best < 3) stop.failures.push({ rule: 'ratio', message: `checkbox ring, pixel read: best ${ring.best} against ${ring.ground}` });
+        } catch (error) {
+          stop.failures.push({ rule: 'ratio', message: maskText(`checkbox ring, pixel read: could not be read: ${firstLine(error)}`).slice(0, 600) });
+        }
       }
       stops.push(stop);
     }

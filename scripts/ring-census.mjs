@@ -386,6 +386,8 @@ export function joinResults(list, rawSurfaces) {
   const unreached = [];
   const walkLines = [];
   const dateLines = [];
+  const checkboxLines = [];
+  const checkboxSeen = new Set();
   const g2Skipped = [];
   const stopLines = new Map(); // "surface|label|rule" -> { cells, sample }
   let stopsMeasured = 0;
@@ -415,6 +417,17 @@ export function joinResults(list, rawSurfaces) {
     // so a reader can see it was read as ONE stop (Phase 89.6-45 D62).
     const dated = cells.map((cell) => ({ cell: cell.cell, stops: (cell.stops ?? []).filter((s) => s.tag === 'input' && /^(date|time|datetime-local|month|week)$/.test(String(s.type ?? ''))) })).find((entry) => entry.stops.length > 0);
     if (dated) dateLines.push(`date-inputs: ${id} ${dated.cell} ${dated.stops.map((s) => `#${s.n} ${s.type}`).join(', ')}`);
+    // The checkbox ring's pixel read (Phase 89.6-49, see the checkbox-ring-read marker in the census
+    // spec): one line per checkbox stop, for the first cell that read it, as the ambiguous lines are.
+    for (const cell of cells) {
+      for (const stop of cell.stops ?? []) {
+        if (!stop.checkboxRing) continue;
+        const key = `${id}#${stop.n}`;
+        if (checkboxSeen.has(key)) continue;
+        checkboxSeen.add(key);
+        checkboxLines.push(`checkbox-ring: ${stopName(id, stop, cell.cell)} best ${stop.checkboxRing.best ?? 'none'} ground ${stop.checkboxRing.ground ?? 'none'}`);
+      }
+    }
     for (const cell of cells) {
       if (cell.walk === 'walk-cap') red.set(`${id}|walk ${'walk-cap'} ${cell.cell}`, { id: `${id}|walk`, rule: 'walk-cap', cell: cell.cell });
       for (const stop of cell.stops ?? []) {
@@ -529,6 +542,7 @@ export function joinResults(list, rawSurfaces) {
     lines.push(`stop: ${entry.id} ${entry.rule} | ${entry.count} stops on ${where} in ${entry.cells.size} cells | e.g. ${entry.first} ${entry.sample.tag} "${entry.label.slice(0, 40)}" | ${numbersOf(entry.sample)}`);
   }
   lines.push(...dateLines);
+  lines.push(...checkboxLines);
   lines.push(...g2Skipped);
   lines.push(...unreached);
   for (const [line, count] of unmatched) lines.push(count > 1 ? `${line} (x${count})` : line);
