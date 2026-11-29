@@ -24,7 +24,7 @@
 // every string again before it prints.
 //
 // DECISION Phase 89.6-45 (census-walk): one test per surface row Tabs through every census cell on one reached page and measures with the geometry spec's measureRow OVER a census spec with its own reader — two readers of one rule drift; Tab only, never Enter or Space, so the walk presses nothing. Changing this is a decision, not a cleanup.
-// AMENDED Phase 89.6-45 (D62, method M-B): the walk enumerates the scope's tabbable elements and focuses each (pointer parked, then for each: blur if it holds focus, Shift, focus, follow where focus lands) OVER the Tab walk. The Tab walk misread five surfaces in CI run 46203088862: a Radix roving root first in the scope hands focus to its active tab, so the start check failed (R16-availability 0 of 17 stops, R16-specific 0 of 9); a time input keeps focus across its inner fields, so the next Tab read as a stop already seen (D25 3 of 14, D25-members 3 of 15, D26 3 of 15); a Tab press closed three panels (O03 to O05 ended closed); and the pointer the reach left over a Button restarted its 250 ms box-shadow transition mid-read (D07-leave Confirm Leave misread its band 6 in 20 local walks). Enumerate-and-focus matched the DOM's true count on 11 of 11 surfaces and gave identical red lists in 66 of 66 cells (planning:.planning/phases/89.6-large-text-200-method-test-ci-coverage-audit-inserted-2026-1/execute/89.6-45-census/RESEARCH-FINDINGS.md ("## Q4. The method")). What it cannot see: Tab ORDER defects, non-current items of a roving group, tabindex -1 focus targets. Shift is the one key pressed: it sets keyboard modality so :focus-visible matches, and acts on nothing.
+// AMENDED Phase 89.6-45 (D62, method M-B): the walk enumerates the scope's tabbable elements and focuses each (pointer parked, then for each: blur if it holds focus, Shift, focus, follow where focus lands) OVER the Tab walk. The Tab walk misread five surfaces in CI run 46203088862: a Radix roving root first in the scope hands focus to its active tab, so the start check failed (R16-availability 0 of 17 stops, R16-specific 0 of 9); a time input keeps focus across its inner fields, so the next Tab read as a stop already seen (D25 3 of 14, D25-members 3 of 15, D26 3 of 15); a Tab press closed three panels (O03 to O05 ended closed); and the pointer the reach left over a Button restarted its 250 ms box-shadow transition mid-read (D07-leave Confirm Leave misread its band 6 in 20 local walks). Enumerate-and-focus matched the DOM's true count on 11 of 11 surfaces and gave identical red lists in 66 of 66 cells (planning:.planning/phases/89.6-large-text-200-method-test-ci-coverage-audit-inserted-2026-1/execute/89.6-45-census/RESEARCH-FINDINGS.md ("## Q4. The method")). What it cannot see: Tab ORDER defects, non-current items of a roving group, tabindex -1 focus targets. AMENDED Phase 89.6-48 (focus-targets): tabindex -1 targets a CENSUS_STATES entry names are measured; see that marker. Shift is the one key pressed: it sets keyboard modality so :focus-visible matches, and acts on nothing.
 // AMENDED Phase 89.6-45 (plan review R1): census-only states in CENSUS_STATES open a menu, popover or panel in their reach, under the same write guard, as the sweep's reaches do; the walk itself presses no key that acts (Shift only, per the D62 amendment above; the plan's wording "still presses only Tab" predates D62).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -35,6 +35,7 @@ import { assertTheme, forceLightMode, settleUntilQuiet } from './support/contras
 import { expectNoApiWrites, settleAnimations } from './support/inFlight';
 import { ALL_ROWS, FULL_CELLS, applySweepCell, sweepWriteGuard, type SurfaceRow, type SweepCell } from './support/largeTextSurfaces/index';
 import { measureRow, type CensusContext, type CensusRecord } from './support/ringGeometry';
+import { scrubbedFetch } from './support/scrubbedFetch';
 
 test.use({ screenshot: 'off', trace: 'off', video: 'off' });
 test.describe.configure({ mode: 'parallel' });
@@ -55,13 +56,25 @@ const CENSUS_CELLS: readonly SweepCell[] = CENSUS_CELL_IDS.map((id) => {
 // theme the 200% cells are walked before the normal-text ones, 320 first: the window then never
 // grows to 768 while the page is at normal text, where the phone menu closes itself
 // (e2e/support/largeTextSurfaces/index.ts ("DECISION Phase 89.6 R15 (O03 flake)")).
-const cellsOf = (theme: 'dark' | 'light'): SweepCell[] => {
-  const mine = CENSUS_CELLS.filter((cell) => cell.theme === theme);
+const cellsOf = (theme: 'dark' | 'light', cells: readonly SweepCell[]): SweepCell[] => {
+  const mine = cells.filter((cell) => cell.theme === theme);
   return [...mine.filter((cell) => cell.mode === '200'), ...mine.filter((cell) => cell.mode !== '200')];
 };
 
+// DECISION Phase 89.6-48 (desktop-cell): one desktop census cell, 1280 x 800 dark at normal text, walked only by the states whose controls are drawn only at a desktop width (the header's desktop list and bell, the floating feedback button) OVER walking it for every census row. Every row would add a seventh cell to 116 surfaces: about 1050 stops at 290 ms each, about 5 minutes of test time, or 2.5 minutes of a 15.5-minute dispatch with two workers (run 46222134171). It would also break the phone-only rows (the phone menu closes itself when the window grows at normal text: e2e/support/largeTextSurfaces/index.ts ("DECISION Phase 89.6 R15 (O03 flake)")), and it would add a desktop red list for controls the six phone-first cells already measure. Changing this is a decision, not a cleanup.
+// It stays out of CENSUS_CELL_IDS, which takes the sweep's full-lane ids only; applySweepCell sizes it like every cell.
+const DESKTOP_CELL: SweepCell = { id: '1280x800-dark-100', width: 1280, height: 800, theme: 'dark', mode: '100', zoom: false };
+
+/** A census row: a sweep row, or a state with its own cells and focus targets (both absent on a sweep row). */
+type CensusRow = SurfaceRow & {
+  /** The cells this row is walked in; absent: the six census cells. */
+  cells?: readonly SweepCell[];
+  /** The tabindex -1 elements inside the root that the app moves focus to (see the focus-targets marker). */
+  targets?: (page: Page) => Locator;
+};
+
 // Every surface row, each state its own row (a row id is unique among all rows, so it names the results file).
-const ROWS: readonly SurfaceRow[] = ALL_ROWS;
+const ROWS: readonly CensusRow[] = ALL_ROWS;
 
 // Census-only states (CENSUS_STATES). A state renders controls no sweep row reaches: a menu, a
 // popover, a panel, a tab, or data staged by an answered read (a write the page sends on its own is
@@ -75,8 +88,7 @@ const ROWS: readonly SurfaceRow[] = ALL_ROWS;
 // listed census tests (one per sweep row and one per state): an entry added here raises that floor
 // in the same commit (zero margin, C-10).
 //
-// EMPTY ON PURPOSE: plan 89.6-48 (a gap plan inside this phase, D62 ruling 2) stages the states the
-// join's missing rows need; the ledger's reasons name them as "89.6-48: stage <state> for <row>".
+// The states are filled by plans 89.6-48 and 89.6-49 (gap plans inside this phase, D62 ruling 2), one per ledger reason "89.6-4N: stage <state> for <row>".
 interface CensusState {
   /** Unique among sweep rows and states: names the test and its results file. */
   id: string;
@@ -84,18 +96,108 @@ interface CensusState {
   surface: string;
   /** Opens the state under that guard and returns its scope, as a sweep row's reach does; never a write. */
   reach: NonNullable<SurfaceRow['reach']>;
+  /** The cells the state is walked in; absent: the six census cells. */
+  cells?: readonly SweepCell[];
+  /** Reads answered in the browser, asked before the borrowed row's; undefined falls to the borrowed row's. */
+  answers?: SurfaceRow['answers'];
+  /** Elements inside the root that hold tabindex="-1" and that the app moves focus to. */
+  targets?: (page: Page) => Locator;
 }
 
-const CENSUS_STATES: readonly CensusState[] = [];
+// DECISION Phase 89.6-48 (answered-write): a write a state presses (D62 ruling 4) or a page sends by itself (ruling 3) is answered in the browser by the state's own route, registered after the write guard so it runs first, OVER leaving those rows unstaged. A request fulfilled in the browser never leaves it (the D09-error, D11 and R03 precedent and the 88.9-03 holdWrites lesson), and expectNoApiWrites still fails any write the route does not answer. Changing this is a decision, not a cleanup.
+const writesRouted = new WeakMap<Page, Set<string>>();
+/**
+ * Answer ONE write in the browser: a request whose URL passes matches and whose method is method is
+ * fulfilled with status and json (a function is asked at the moment of the request); every other
+ * request falls back to the routes registered before it (the guard among them). Registered once
+ * per page and key: the reach runs again for the light pass.
+ */
+async function routeWrite(page: Page, matches: (url: URL) => boolean, method: string, status: number, json: unknown | (() => unknown)): Promise<void> {
+  const key = `${method} ${matches.toString()}`;
+  const done = writesRouted.get(page) ?? new Set<string>();
+  writesRouted.set(page, done);
+  if (done.has(key)) return;
+  done.add(key);
+  await page.route(matches, async (route) => {
+    if (route.request().method() !== method) {
+      await route.fallback();
+      return;
+    }
+    await route.fulfill({ status, json: typeof json === 'function' ? (json as () => unknown)() : json });
+  });
+}
 
-/** Each state as a row of its own: the borrowed sweep row with the state's id and reach. */
-const STATE_ROWS: readonly SurfaceRow[] = CENSUS_STATES.map((state) => {
+/** A sweep row's reach, looked up by id when the state's reach runs; throws by name when the row or its reach is missing. */
+function reachOf(id: string): NonNullable<SurfaceRow['reach']> {
+  const row = ALL_ROWS.find((each) => each.id === id);
+  if (!row?.reach) throw new Error(`census state: ${id} is not a sweep row with a reach`);
+  return row.reach;
+}
+
+// The self read (a path ending in /users/<id>, never a sub-path), staged exactly as
+// e2e/support/largeTextSurfaces/profileB.ts ("async function stageSelfRead(page: Page") does it: GET
+// only, the exact path, timezone dropped, fetched through scrubbedFetch, the given fields merged
+// into the JSON object, registered once per page. Register it before the reach navigates. The last
+// body it served is kept per page for one answered write (CL2) and is never printed, attached or
+// written to a results file.
+const isSelfPath = (url: URL): boolean => /\/users\/[^/]+$/.test(url.pathname);
+const selfStaged = new WeakSet<Page>();
+const selfServed = new WeakMap<Page, Record<string, unknown>>();
+async function stageSelf(page: Page, fields: Record<string, unknown>): Promise<void> {
+  if (selfStaged.has(page)) return;
+  selfStaged.add(page);
+  await page.route(isSelfPath, async (route) => {
+    if (route.request().method() !== 'GET') {
+      await route.fallback();
+      return;
+    }
+    const url = new URL(route.request().url());
+    url.searchParams.delete('timezone');
+    const response = await scrubbedFetch(route, { url: url.toString() });
+    const body = (await response.json().catch(() => null)) as unknown;
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      await route.fulfill({ response });
+      return;
+    }
+    const json = { ...(body as Record<string, unknown>), ...fields };
+    selfServed.set(page, json);
+    await route.fulfill({ response, json });
+  });
+}
+
+/** Profile, loaded: goto /userProfile, then wait for the level-2 heading Timezone. */
+async function openProfile(page: Page): Promise<void> {
+  await page.goto('/userProfile');
+  await page.getByRole('heading', { level: 2, name: 'Timezone', exact: true }).waitFor({ state: 'visible', timeout: 15_000 });
+}
+
+const CENSUS_STATES: readonly CensusState[] = [
+  // Rows 1 and 3 (the logo and the phone menu button) and, at the desktop cell, rows 2 and 20 (the
+  // desktop links and the desktop bell). O01's answers draw one pending invite, so the menu button
+  // carries its dot. Nothing is pressed.
+  {
+    id: 'S01-header',
+    surface: 'O01',
+    cells: [...CENSUS_CELLS, DESKTOP_CELL],
+    reach: async (page) => {
+      await page.goto('/');
+      await page.getByRole('button', { name: 'Toggle menu', exact: true, includeHidden: true }).waitFor({ state: 'attached', timeout: 15_000 });
+      return { root: page.getByRole('navigation', { name: 'Main', exact: true }) };
+    },
+  },
+];
+
+/** Each state as a row of its own: the borrowed sweep row with the state's id, reach, cells, answers and targets. */
+const STATE_ROWS: readonly CensusRow[] = CENSUS_STATES.map((state) => {
   const base = ALL_ROWS.find((row) => row.id === state.surface);
   if (!base) throw new Error(`census state ${state.id}: ${state.surface} is not a sweep row`);
   if (ALL_ROWS.some((row) => row.id === state.id) || CENSUS_STATES.filter((other) => other.id === state.id).length > 1) {
     throw new Error(`census state ${state.id}: the id is taken (a state id is unique among sweep rows and states)`);
   }
-  return { ...base, id: state.id, state: state.id, reach: state.reach, status: 'enforced', extras: undefined };
+  const own = state.answers;
+  const borrowed = base.answers;
+  const answers: SurfaceRow['answers'] = own ? (url) => own(url) ?? borrowed?.(url) : borrowed;
+  return { ...base, id: state.id, state: state.id, reach: state.reach, status: 'enforced', extras: undefined, answers, cells: state.cells, targets: state.targets };
 });
 
 const firstLine = (error: unknown): string => String(error instanceof Error ? error.message : error).split('\n')[0];
@@ -155,6 +257,8 @@ interface CellWalk {
   late: number;
   /** Listed elements that gave no stop of their own, and why: focus went to a stop already measured (a roving root), out of the scope, nowhere, or the element left the page. */
   skipped: string[];
+  /** Focus targets (a state's targets) measured after the tab stops; present only on a row that names targets. */
+  targets?: number;
   stops: StopRecord[];
 }
 
@@ -328,7 +432,7 @@ async function quietList(page: Page, scope: Locator): Promise<string[]> {
 }
 
 /** Give every tabbable element of the scope the keyboard focus in turn and measure each stop. */
-async function walkCell(page: Page, testInfo: TestInfo, row: SurfaceRow, reached: { root: Locator; dialog?: Locator }, cell: SweepCell): Promise<CellWalk> {
+async function walkCell(page: Page, testInfo: TestInfo, row: CensusRow, reached: { root: Locator; dialog?: Locator }, cell: SweepCell): Promise<CellWalk> {
   const scope = reached.dialog ?? reached.root;
   const walk = cell.id;
   const census: CensusRecord[] = [];
@@ -345,7 +449,7 @@ async function walkCell(page: Page, testInfo: TestInfo, row: SurfaceRow, reached
     return { cell: cell.id, walk: 'closed', listed: 0, late: 0, skipped, stops };
   }
 
-  const measureEach = async (keys: readonly string[]): Promise<void> => {
+  const measureEach = async (keys: readonly string[], focusVisible = false): Promise<void> => {
     for (const k of keys) {
       if (closed) return;
       const target = page.locator(`[data-ring-census-k="${k}"]`);
@@ -358,12 +462,16 @@ async function walkCell(page: Page, testInfo: TestInfo, row: SurfaceRow, reached
       // focus scroll runs for it as for every other element.
       await page.keyboard.press('Shift');
       const what = await target
-        .evaluate((el, w) => {
-          el.setAttribute('data-ring-census-tried', w);
-          if (document.activeElement === el) (el as HTMLElement).blur();
-          (el as HTMLElement).focus();
-          return `${el.tagName.toLowerCase()}${el.getAttribute('role') ? `[${el.getAttribute('role')}]` : ''}`;
-        }, walk)
+        .evaluate(
+          (el, args) => {
+            el.setAttribute('data-ring-census-tried', args.walk);
+            if (document.activeElement === el) (el as HTMLElement).blur();
+            // A focus target is focused as the app moves focus after a key press (focusVisible).
+            (el as HTMLElement).focus(args.focusVisible ? ({ focusVisible: true } as FocusOptions) : undefined);
+            return `${el.tagName.toLowerCase()}${el.getAttribute('role') ? `[${el.getAttribute('role')}]` : ''}`;
+          },
+          { walk, focusVisible },
+        )
         .catch(() => null);
       if (what === null) {
         skipped.push(`k${k} left the page`);
@@ -434,7 +542,39 @@ async function walkCell(page: Page, testInfo: TestInfo, row: SurfaceRow, reached
       await measureEach(fresh);
     }
   }
-  return { cell: cell.id, walk: closed ? 'closed' : 'enumerated', listed: listed.length, late, skipped, stops };
+  // DECISION Phase 89.6-48 (focus-targets): a state may name the tabindex -1 elements the app moves focus to, and the walk focuses them after its tab stops with focusVisible OVER widening the walk to every tabindex -1 element. D62 accepted that the walk cannot see such targets; two rows render only as one (Profile's first revealed collection title, the session-dead frame), and a page-wide sweep of tabindex -1 would measure containers no keyboard user ever lands on. focusVisible matches what a keyboard user sees when the app moves focus after a key press (research Q4, T2). Changing this is a decision, not a cleanup.
+  let targets: number | undefined;
+  if (row.targets) {
+    targets = 0;
+    if (!closed) {
+      // Tagged with the key listTabbable uses; a target this cell already tried (a tab stop) is skipped.
+      const keys = await row
+        .targets(page)
+        .evaluateAll(
+          (els, w) => {
+            const store = window as unknown as { ringCensusK?: number };
+            const out: string[] = [];
+            for (const el of els) {
+              if (el.getAttribute('data-ring-census-tried') === w) continue;
+              let k = el.getAttribute('data-ring-census-k');
+              if (!k) {
+                store.ringCensusK = (store.ringCensusK ?? 0) + 1;
+                k = String(store.ringCensusK);
+                el.setAttribute('data-ring-census-k', k);
+              }
+              out.push(k);
+            }
+            return out;
+          },
+          walk,
+        )
+        .catch(() => [] as string[]);
+      const before = stops.length;
+      await measureEach(keys, true);
+      targets = stops.length - before;
+    }
+  }
+  return { cell: cell.id, walk: closed ? 'closed' : 'enumerated', listed: listed.length, late, skipped, ...(targets === undefined ? {} : { targets }), stops };
 }
 
 function writeResult(name: string, body: unknown): string {
@@ -444,7 +584,7 @@ function writeResult(name: string, body: unknown): string {
   return text;
 }
 
-async function runRow(page: Page, row: SurfaceRow, testInfo: TestInfo): Promise<void> {
+async function runRow(page: Page, row: CensusRow, testInfo: TestInfo): Promise<void> {
   const started = Date.now();
   const reach = row.reach;
   if (!reach || row.status !== 'enforced') {
@@ -466,7 +606,7 @@ async function runRow(page: Page, row: SurfaceRow, testInfo: TestInfo): Promise<
   const cells: CellWalk[] = [];
   let broke: unknown;
   const reachAndWalk = async (theme: 'dark' | 'light'): Promise<void> => {
-    const mine = cellsOf(theme);
+    const mine = cellsOf(theme, row.cells ?? CENSUS_CELLS);
     if (mine.length === 0) return;
     await page.emulateMedia({ colorScheme: theme });
     const open = async (): Promise<{ root: Locator; dialog?: Locator }> => {
@@ -527,7 +667,7 @@ async function runRow(page: Page, row: SurfaceRow, testInfo: TestInfo): Promise<
   await testInfo.attach(`${row.id}-ring-census`, { body: text, contentType: 'application/json' });
 
   if (broke !== undefined) throw broke;
-  expect(cells.map((cell) => cell.cell).sort(), `${row.id}: not every census cell was walked`).toEqual(CENSUS_CELLS.map((cell) => cell.id).sort());
+  expect(cells.map((cell) => cell.cell).sort(), `${row.id}: not every census cell was walked`).toEqual((row.cells ?? CENSUS_CELLS).map((cell) => cell.id).sort());
   expectNoApiWrites(hold);
   expect(hold.writeGets, `${row.id}: a GET that writes was held with no answer`).toEqual([]);
   expect(
