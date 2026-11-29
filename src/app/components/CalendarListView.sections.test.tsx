@@ -403,7 +403,8 @@ describe('CalendarListView — two folding sections on every arm (88.9-61, X25a 
         const heading = button.closest('h3') as HTMLElement;
         expect(heading.className.split(/\s+/), `${arm}: the header is not a size container`).toContain('@container');
         const row = button.firstElementChild as HTMLElement;
-        for (const t of ['flex', 'w-full', 'items-center', 'justify-between', 'gap-2', '@max-[14rem]:-mx-4', '@max-[14rem]:w-[calc(100%+2rem)]']) {
+        // AMENDED Phase 89.6-46 (ring-calendar-1): all of the padding but 8px a side, so the words keep 6px from the inset ring.
+        for (const t of ['flex', 'w-full', 'items-center', 'justify-between', 'gap-2', '@max-[14rem]:-mx-[calc(1rem-8px)]', '@max-[14rem]:w-[calc(100%+2rem-16px)]']) {
           expect(row.className.split(/\s+/), `${arm}: the label row lacks ${t}`).toContain(t);
         }
         const label = row.firstElementChild as HTMLElement;
@@ -411,6 +412,23 @@ describe('CalendarListView — two folding sections on every arm (88.9-61, X25a 
           expect(label.className.split(/\s+/), `${arm}: the label lacks ${t}`).toContain(t);
         }
         expect(row.querySelector('svg')?.getAttribute('class')?.split(/\s+/), `${arm}: the chevron can be squeezed`).toContain('shrink-0');
+      }
+      cleanup();
+    }
+  });
+
+  // 89.6-46 (ring-calendar-1): the census measured the header's words 2px short of the inset ring on
+  // both sides under 14rem (G2, 320 x 568 / 200% and the 215 page zoom): the label row spread over
+  // all of the button padding. It now stops 8px short of it, so the words keep 6px of room.
+  it('the section header keeps its inset ring and, under 14rem, 8px of its padding beside the words (89.6-46 ring pin)', () => {
+    for (const arm of ARMS) {
+      renderArm(arm);
+      for (const button of [upcomingButton(), pastButton()]) {
+        expectFocusRingInset(button.className.split(/\s+/), `${arm}: the header's inset ring`);
+        const row = button.firstElementChild as HTMLElement;
+        const tokens = row.className.split(/\s+/);
+        expect(tokens, `${arm}: the label row stops 8px short of the padding`).toContain('@max-[14rem]:-mx-[calc(1rem-8px)]');
+        expect(tokens, `${arm}: the label row spreads over all 16px of padding`).not.toContain('@max-[14rem]:-mx-4');
       }
       cleanup();
     }

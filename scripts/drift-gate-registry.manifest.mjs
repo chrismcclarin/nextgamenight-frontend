@@ -128,7 +128,7 @@ export const gates = [
   // AMENDED Phase 88.9-61 (X25a + X29 A): emptyStates 1 -> 2 (the past-only empty case on every arm); the sections suite is new at 6, then 7 with the sticky / scroll-padding / inset-ring class pin.
   { file: 'src/app/components/CalendarListView.emptyStates.test.tsx', min: 2, why: 'Phase 88.6-60 — the desktop No events and loading arms of CalendarListView' },
   // AMENDED Phase 88.9-63 (X27): sections 7 -> 8 (the guest outline on every list arm).
-  { file: 'src/app/components/CalendarListView.sections.test.tsx', min: 12, why: '88.9-52 round 3 raised 11 -> 12 (R7b the guest picture row gap; PIX-4 rewritten as R23); 88.9-52 PIX-4 raised 10 -> 11 (fallback die centring); 88.9-52 fix batch raised 8 -> 10 (A-17, W9); Phase 88.9-61 X25a / X29 — the two-section Calendar list on every arm; 88.9-63 X27 — the guest outline on every arm' },
+  { file: 'src/app/components/CalendarListView.sections.test.tsx', min: 13, why: '88.9-52 round 3 raised 11 -> 12 (R7b the guest picture row gap; PIX-4 rewritten as R23); 88.9-52 PIX-4 raised 10 -> 11 (fallback die centring); 88.9-52 fix batch raised 8 -> 10 (A-17, W9); Phase 88.9-61 X25a / X29 — the two-section Calendar list on every arm; 88.9-63 X27 — the guest outline on every arm; 89.6-46 ring pin' },
 
   // AMENDMENT — Phase 88.6 gap plan 61 (review round 2 #18 + H-1, owner-ruled 2026-09-29 R2-FIXNOW-SET-RULING).
   // Two rows added — the guards on the magic-link Sentry egress fixes:

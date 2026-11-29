@@ -1048,6 +1048,17 @@ export default function CalendarListView({
  * 254px there, the label had 156px and Upcoming needs about 196px; with the padding it has 220px.
  * The label reads from the left (text-left: .btn centres text, which showed once it wrapped) and
  * the chevron keeps its size. At 100% nothing moves. Changing this is a decision, not a cleanup.
+ * AMENDED Phase 89.6-46: owner pick O-1 = B, 2026-11-22 ('Two-colour ring, 2px: a thin inner band
+ * plus a darker outer ring'); the row spreads over all of the padding but 8px a side (8px at every
+ * text size, so the label loses 16px and no more), so the words keep 6px from the inset ring (G2).
+ * Measured with the full spread: ink to ring minus 2px on both sides at 320 x 568 / 200% and the
+ * 215 page-zoom cell.
+ *
+ * DECISION Phase 89.6-46 (ring-calendar-1): G2 side room paid back by a negative margin OVER a ring
+ * tight on the words — under 14rem the label row's negative margin stops 8px short of the button
+ * padding, in px, OVER a rem step (half the padding in rem cost the label 32px at 200% text);
+ * measured ink to ring minus 2px left and right, clippedBy none, cells 320 x 568 / 200% and 215 page
+ * zoom (owner pick O-1 B, 2026-11-22; rule 10). Changing this is a decision, not a cleanup.
  */
 function SectionHeader({ headingId, panelId, expanded, onToggle, buttonRef, children }) {
   return (
@@ -1066,7 +1077,7 @@ function SectionHeader({ headingId, panelId, expanded, onToggle, buttonRef, chil
         aria-controls={panelId}
         className="w-full min-h-11 focus-visible:focus-ring-inset"
       >
-        <span className="flex w-full items-center justify-between gap-2 @max-[14rem]:-mx-4 @max-[14rem]:w-[calc(100%+2rem)]">
+        <span className="flex w-full items-center justify-between gap-2 @max-[14rem]:-mx-[calc(1rem-8px)] @max-[14rem]:w-[calc(100%+2rem-16px)]">
           <span className="min-w-0 text-left text-xl leading-tight font-bold text-content-primary">{children}</span>
           <Icon
             name="ChevronDown"
