@@ -726,3 +726,17 @@ describe('BrowseMoreModal decrement at 1 and the capture latch (88.6.1-32, AC-13
     expect(document.activeElement).toBe(decrement());
   });
 });
+
+describe('the player count box and the sort drop-down ring (89.6-46)', () => {
+  it('both draw the house ring through the shared utility, and keep the house input edge at rest (89.6-46 ring pin)', async () => {
+    render(<BrowseMoreModal {...baseProps} />);
+    await screen.findByRole('dialog');
+    const box = screen.getByRole('spinbutton', { name: 'Player count' });
+    const sort = document.getElementById('bm-sort') as HTMLElement;
+    for (const [el, label] of [[box, 'the player count box'], [sort, 'the sort drop-down']] as const) {
+      expectFocusRing(el, label);
+      expect(el, label).toHaveClass('focus:outline-hidden');
+      expect(el, label).toHaveClass('border-input');
+    }
+  });
+});

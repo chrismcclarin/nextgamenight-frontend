@@ -503,7 +503,8 @@ export default function BrowseMoreModal({
                    accepted). CHOSEN OVER removing its dark edge to match the steppers: the field's
                    boundary would then read 1.23 against the card. Changing this is a decision, not
                    a cleanup. */
-                className="w-16 min-h-11 text-center p-1 border border-input rounded-btn text-content-primary bg-surface-input text-base"
+                /* DECISION Phase 89.6-46 (ring-browse-1): the shared focus-ring utility (focus:outline-hidden focus-visible:focus-ring, the Input primitive's pair) OVER the browser's own outline plan 13 missed — measured not-house (outline auto 1px) in every census cell on D23 and D23-loading (owner pick O-1 B, 2026-11-22; rule 10). The resting edge above is unchanged. Changing this is a decision, not a cleanup. */
+                className="w-16 min-h-11 text-center p-1 border border-input rounded-btn text-content-primary bg-surface-input text-base focus:outline-hidden focus-visible:focus-ring"
                 aria-label="Player count"
               />
               <button
@@ -578,7 +579,8 @@ export default function BrowseMoreModal({
                 onChange={handleSortKeyChange}
                 /* `text-base` in place, not the primitive — same reason as the player-count
                    box above: this select's row-mates are `px-2 py-1` toggles. See that marker. */
-                className="p-2 border border-input rounded-btn text-content-primary bg-surface-input text-base"
+                /* DECISION Phase 89.6-46 (ring-browse-2): the shared focus-ring utility (focus:outline-hidden focus-visible:focus-ring) OVER the browser's own outline plan 13 missed — measured not-house (outline auto 1px) in every census cell on D23 and D23-loading (owner pick O-1 B, 2026-11-22; rule 10). Only the focus classes are added: the resting edge and its colour are register item H-26 (plan 89.6-34 and look 2), untouched here. Changing this is a decision, not a cleanup. */
+                className="p-2 border border-input rounded-btn text-content-primary bg-surface-input text-base focus:outline-hidden focus-visible:focus-ring"
               >
                 <option value="rating">Best fit</option>
                 <option value="complexity">Complexity</option>
