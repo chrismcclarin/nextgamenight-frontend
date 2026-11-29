@@ -119,7 +119,7 @@ const friendsExtras: NonNullable<SurfaceRow['extras']> = async (page: Page, cell
 // ("<name> is live"). The panel's header is plan 89.6-10's; these rows read its body. The panel
 // reads the invite token on open, a GET that writes, so every panel row answers it with a made-up
 // link (answers). The root is the dialog, returned as the dialog so the sweep settles its box.
-const INVITE_LINK = { invite_url: 'http://localhost:3000/invite/e2e-sweep-89-6-21' };
+export const INVITE_LINK = { invite_url: 'http://localhost:3000/invite/e2e-sweep-89-6-21' };
 const isInviteToken = (url: URL): boolean => /\/groups\/[^/]+\/invite-token$/.test(url.pathname);
 // The group the D03 create is answered with. It exists only in the browser.
 const CREATED_GROUP = { id: '8961a021-0000-4000-8000-0000000000c3', name: THIRTY_LETTER_WORD };

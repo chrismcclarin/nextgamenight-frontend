@@ -52,7 +52,7 @@ type RosterRow = { UserGroup?: { role?: string } };
 type Transform = (rows: unknown[]) => unknown[];
 
 // D12 and the confirms opened from it: the roster as the owner sees it, plus the long member.
-const withLongMember: Transform = (rows) => [...rows, LONG_MEMBER];
+export const withLongMember: Transform = (rows) => [...rows, LONG_MEMBER];
 // D13 and D17: the same, with the owner's row turned into a member's, so the viewer manages nothing.
 const asPlainMember: Transform = (rows) => [
   ...rows.map((row) => {
@@ -67,7 +67,7 @@ const asPlainMember: Transform = (rows) => [
 const routed = new WeakSet<Page>();
 
 /** Open the members dialog on the group page, with the roster answered, and wait for the long member's row. */
-async function openMembers(page: Page, transform: Transform, title: 'Manage Group Members' | 'Members'): Promise<Locator> {
+export async function openMembers(page: Page, transform: Transform, title: 'Manage Group Members' | 'Members'): Promise<Locator> {
   if (!routed.has(page)) {
     await routeMemberRoster(page, groupId(), transform);
     routed.add(page);

@@ -45,7 +45,7 @@ export const BROWSE_GAMES = [
 
 // The group suggestions read (src/lib/api.ts ("getGroupSuggestions: (groupId: string")), matched on the path as
 // e2e/browse-games-modal.spec.ts ("url.pathname.startsWith('/api/suggestions/group/')") matches it.
-const isSuggestionsRead = (url: URL): boolean => url.pathname.startsWith('/api/suggestions/group/');
+export const isSuggestionsRead = (url: URL): boolean => url.pathname.startsWith('/api/suggestions/group/');
 
 /** The suggestions read answered with the five games; undefined for every other read. */
 export const answerSuggestions = (url: URL): unknown => (isSuggestionsRead(url) ? { suggestions: BROWSE_GAMES } : undefined);

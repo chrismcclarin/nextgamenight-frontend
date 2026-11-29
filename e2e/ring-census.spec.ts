@@ -34,8 +34,13 @@ import { test, expect, type Locator, type Page, type TestInfo } from '@playwrigh
 import { assertTheme, forceLightMode, settleUntilQuiet } from './support/contrast';
 import { expectNoApiWrites, settleAnimations } from './support/inFlight';
 import { ALL_ROWS, FULL_CELLS, applySweepCell, sweepWriteGuard, type SurfaceRow, type SweepCell } from './support/largeTextSurfaces/index';
+import { BROWSE_GAMES, isSuggestionsRead } from './support/largeTextSurfaces/browse';
+import { groupPage } from './support/largeTextSurfaces/dialogs';
+import { INVITE_LINK } from './support/largeTextSurfaces/friends';
 import { LINK_TOKEN } from './support/largeTextSurfaces/links';
+import { openMembers, withLongMember } from './support/largeTextSurfaces/members';
 import { reachRecurring } from './support/largeTextSurfaces/profileA';
+import { QR_FIXTURE_URL } from './support/largeTextSurfaces/qr';
 import { measureRow, type CensusContext, type CensusRecord } from './support/ringGeometry';
 import { scrubbedFetch } from './support/scrubbedFetch';
 
@@ -230,6 +235,26 @@ async function localDateTime(page: Page, days: number): Promise<string> {
 }
 // The link pages' own writes, by path: src/lib/api.ts ("apiFetch('/invites/accept-by-token', {")
 const isInviteAccept = (url: URL): boolean => url.pathname.endsWith('/invites/accept-by-token');
+// A synthetic pending member for Manage Members (a placeholder name, no address), in members.ts's row shape.
+const PENDING_MEMBER = { id: '89649000-0000-4000-8000-0000000000e1', user_id: 'auth0|e2e-census-pending', username: 'Census Pending Member', email: null, UserGroup: { role: 'pending' } };
+// A player count Browse games is answered empty for (S20); no staged game takes nine players.
+const CENSUS_PLAYER_COUNT = '9';
+// S19's per-page order flag: the suggestions read answered with games until Browse more is pressed.
+const browseOrder = new WeakMap<Page, { empty: boolean }>();
+/**
+ * Refuse the clipboard write on the current document, as the QR row's copy check does
+ * (e2e/support/largeTextSurfaces/qr.ts ("const refuse = () => Promise.reject(new Error('e2e: the clipboard write is refused'));")):
+ * never an init script, which runs only on documents loaded after it. That check is a whole cell
+ * assertion, so the four lines are written here rather than imported.
+ */
+async function refuseClipboard(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const clipboard = navigator.clipboard;
+    const refuse = (): Promise<void> => Promise.reject(new Error('e2e: the clipboard write is refused'));
+    clipboard.writeText = refuse;
+    if (clipboard.writeText !== refuse) Object.defineProperty(clipboard, 'writeText', { configurable: true, writable: true, value: refuse });
+  });
+}
 /** A reach that opens Profile and returns one card, found by its level-2 heading. */
 const profileCard =
   (heading: string): CensusState['reach'] =>
@@ -596,6 +621,152 @@ const CENSUS_STATES: readonly CensusState[] = [
       await page.goto(`/invite/accept?token=${LINK_TOKEN}`);
       await page.getByRole('link', { name: 'Go to Group', exact: true }).waitFor({ state: 'visible', timeout: 15_000 });
       return { root: page.locator('main') };
+    },
+  },
+
+  // ---- Plan 89.6-49 commit A: dialogs and panels. The root is the narrowest box holding the
+  // controls the state renders (never the whole dialog, which its sweep row already walks). ----
+  // Row 17: Customize Group's Leave arm, unpressed. D07-leave's reach presses Leave Group (its
+  // roster makes the owner an admin beside a synthetic member); Cancel then only resets form state,
+  // src/app/components/GroupSettings.js ("onClick={() => { setShowLeaveConfirm(false); setLeaveError(''); }}")
+  // so Leave Group shows again. Confirm Leave and Leave Group are never pressed.
+  {
+    id: 'S10-leave-arm',
+    surface: 'D07-leave',
+    reach: async (page) => {
+      const reached = await reachOf('D07-leave')(page);
+      const dialog = reached.dialog ?? reached.root;
+      const root = dialog.getByRole('heading', { level: 3, name: 'Leave Group', exact: true }).locator('xpath=..');
+      await root.getByRole('button', { name: 'Cancel', exact: true }).click();
+      await root.getByRole('button', { name: 'Leave Group', exact: true }).waitFor({ state: 'visible', timeout: 10_000 });
+      await settleAnimations(root);
+      return { root };
+    },
+  },
+  // Rows 18 and 19: Manage Group Members with one synthetic pending member (a placeholder name, no
+  // address) added to D12's own roster transform, registered before the dialog opens (members.ts
+  // opens it with the transform it is given). Approve and Reject are never pressed. The root is the
+  // Pending Members box: src/app/components/ManageMembers.js ("members.filter(m => m.UserGroup?.role === 'pending').length > 0 && (")
+  {
+    id: 'S11-pending-member',
+    surface: 'D12',
+    reach: async (page) => {
+      const dialog = await openMembers(page, (rows) => [...withLongMember(rows), PENDING_MEMBER], 'Manage Group Members');
+      const root = dialog.getByRole('heading', { level: 3, name: 'Pending Members', exact: true }).locator('xpath=../..');
+      await root.getByText(PENDING_MEMBER.username, { exact: true }).first().waitFor({ state: 'visible', timeout: 15_000 });
+      await settleAnimations(root);
+      return { root };
+    },
+  },
+  // Row 13: Report Bug with a subject and a description typed, so Submit enables:
+  // src/app/components/FeedbackForm.js ("disabled={!subject.trim() || !description.trim()}")
+  // Typing sends nothing; Submit is never pressed. The root is the row holding Cancel and Submit.
+  {
+    id: 'S16-report-typed',
+    surface: 'D10',
+    reach: async (page) => {
+      const reached = await reachOf('D10')(page);
+      const dialog = reached.dialog ?? reached.root;
+      await dialog.locator('#feedback-form-subject').fill('Census subject');
+      await dialog.locator('#feedback-form-description').fill('Census description of a problem.');
+      await expect(dialog.getByRole('button', { name: 'Submit', exact: true })).toBeEnabled({ timeout: 10_000 });
+      const root = dialog
+        .locator('div')
+        .filter({ has: page.getByRole('button', { name: 'Submit', exact: true }) })
+        .filter({ has: page.getByRole('button', { name: 'Cancel', exact: true }) })
+        .last();
+      await settleAnimations(root);
+      return { root };
+    },
+  },
+  // Row 14: the invite panel's Copy Invite Link pressed with the clipboard refused, so the link is
+  // shown to copy by hand: src/app/components/FriendInvitePanel.js ("{copyFailed ? (")
+  // The link is D02's staged one, never a real token. The root is the box holding it.
+  {
+    id: 'S17-invite-copy-refused',
+    surface: 'D02',
+    reach: async (page) => {
+      const reached = await reachOf('D02')(page);
+      const dialog = reached.dialog ?? reached.root;
+      await refuseClipboard(page);
+      await dialog.getByRole('button', { name: 'Copy Invite Link', exact: true }).click();
+      const link = dialog.getByRole('link', { name: INVITE_LINK.invite_url, exact: true });
+      await link.waitFor({ state: 'visible', timeout: 10_000 });
+      const root = link.locator('xpath=..');
+      await settleAnimations(root);
+      return { root };
+    },
+  },
+  // Row 23: the QR box's Copy Invite Link pressed with the clipboard refused (the same stub), so
+  // the fixture link is shown: src/app/components/QRCodeModal.js ("{copyFailed && url ? (")
+  {
+    id: 'S18-qr-copy-refused',
+    surface: 'D06',
+    reach: async (page) => {
+      const reached = await reachOf('D06')(page);
+      const dialog = reached.dialog ?? reached.root;
+      await refuseClipboard(page);
+      await dialog.getByRole('button', { name: 'Copy Invite Link', exact: true }).click();
+      const link = dialog.getByRole('link', { name: QR_FIXTURE_URL, exact: true });
+      await link.waitFor({ state: 'visible', timeout: 10_000 });
+      const root = link.locator('xpath=..');
+      await settleAnimations(root);
+      return { root };
+    },
+  },
+  // Row 8: Browse games with the library empty (no filters, never any result):
+  // src/app/components/BrowseMoreModal.js ("const libraryEmpty = isEmpty && !settledFiltersActive && !hasEverHadResults;")
+  // The suggestion slot (which must show games to offer Browse more) and the dialog send the same
+  // group suggestions read, with the same query when no duration is set (the slot's query and the
+  // dialog's first load), so the read cannot be told apart by its URL. The slot's query:
+  // src/app/components/QuickSuggestions.js ("sort: 'rating',")
+  // It is told apart by order: this state's own route answers it with D23's five games until
+  // Browse more is pressed and empty after. Add games to your collection is never pressed.
+  {
+    id: 'S19-browse-library-empty',
+    surface: 'D23',
+    reach: async (page) => {
+      const order = browseOrder.get(page) ?? { empty: false };
+      if (!browseOrder.has(page)) {
+        browseOrder.set(page, order);
+        await page.route(isSuggestionsRead, async (route) => {
+          if (route.request().method() !== 'GET') {
+            await route.fallback();
+            return;
+          }
+          await route.fulfill({ status: 200, json: { suggestions: order.empty ? [] : BROWSE_GAMES } });
+        });
+      }
+      order.empty = false;
+      await page.goto(groupPage());
+      await page.getByRole('button', { name: 'Create Event', exact: true }).click();
+      const browseMore = page.getByTestId('quick-suggestions-slot').getByRole('button', { name: 'Browse more' });
+      await browseMore.waitFor({ state: 'visible', timeout: 15_000 });
+      order.empty = true;
+      await browseMore.click();
+      const add = page.getByRole('dialog', { name: 'Browse games' }).getByRole('link', { name: 'Add games to your collection', exact: true });
+      await add.waitFor({ state: 'visible', timeout: 15_000 });
+      const root = add.locator('xpath=..');
+      await settleAnimations(root);
+      return { root };
+    },
+  },
+  // Row 9: Browse games with a player count typed whose read comes back empty, after a first load
+  // with results: src/app/components/BrowseMoreModal.js ("const filtersYieldNone = isEmpty && (settledFiltersActive || hasEverHadResults);")
+  // Reset filters is never pressed.
+  {
+    id: 'S20-browse-filters-none',
+    surface: 'D23',
+    answers: (url) => (isSuggestionsRead(url) && url.searchParams.get('playerCount') === CENSUS_PLAYER_COUNT ? { suggestions: [] } : undefined),
+    reach: async (page) => {
+      const reached = await reachOf('D23')(page);
+      const dialog = reached.dialog ?? reached.root;
+      await dialog.getByRole('spinbutton', { name: 'Player count', exact: true }).fill(CENSUS_PLAYER_COUNT);
+      const reset = dialog.getByRole('button', { name: 'Reset filters', exact: true });
+      await reset.waitFor({ state: 'visible', timeout: 15_000 });
+      const root = reset.locator('xpath=..');
+      await settleAnimations(root);
+      return { root };
     },
   },
 ];
