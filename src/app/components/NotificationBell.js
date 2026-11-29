@@ -660,10 +660,11 @@ function NotificationBell({ user, variant = 'icon', label }) {
         // Converging these three onto `bg-surface-hover` "for consistency" with the other
         // 38 re-introduces a 1.06:1 hover state; `surfaceHoverSweep.test.ts` test 4b pins
         // all three by name so that goes red. That is a decision, not a cleanup.
+        // DECISION Phase 89.6-46 (ring-menu-row-2): G1 focus-visible:rounded-sm OVER a square ring — measured radius 0, ring corner 0, clippedBy null, all six census cells (O01, the Invites row) (owner pick O-1 B, 2026-11-22; rule 10). The corner rounds only while the row holds keyboard focus, so the full-bleed row and its square hover ground are unchanged at rest. Changing this is a decision, not a cleanup.
         <button
           ref={triggerRef}
           onClick={() => setIsOpen(!isOpen)}
-          className="w-full text-left flex items-center gap-3 px-4 py-3 text-white text-sm hover:bg-surface-header-hover active:opacity-75 transition-colors focus:outline-hidden focus-visible:focus-ring-inset"
+          className="w-full text-left flex items-center gap-3 px-4 py-3 text-white text-sm hover:bg-surface-header-hover active:opacity-75 transition-colors focus:outline-hidden focus-visible:focus-ring-inset focus-visible:rounded-sm"
           aria-label={label ? `${label} notifications` : 'Notifications'}
           aria-describedby={countDescriptionId}
           // Phase 88.6-31, the named two-attribute exception — see the marker at `panelId`.

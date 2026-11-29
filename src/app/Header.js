@@ -459,10 +459,14 @@ function Header(){
                             AMENDED Phase 89.6-26 (O-M4-icons): the box is now a held 44px (padding
                             computed from the icon) and the icon follows text to 32px; at 100% it is
                             the same 10 + 24 + 10. The constants and their marker are at the top of
-                            this file ("DECISION Phase 89.6-26 (O-M4-icons)"). */}
+                            this file ("DECISION Phase 89.6-26 (O-M4-icons)").
+                            DECISION Phase 89.6-46 (ring-header-2): G1 rounded-sm OVER a square ring — measured radius 0, ring
+                            corner 0, ink to ring 4px, clippedBy null, all six census cells (S01-header) (owner pick O-1 B,
+                            2026-11-22; rule 10). The button paints no ground at rest or on hover, so the corner shows only in
+                            the ring. Changing this is a decision, not a cleanup. */}
                         {sessionKnown && <button
                             ref={triggerRef}
-                            className="relative md:hidden md:@max-[40rem]/header:inline-block text-white hover:text-accent active:opacity-75 transition-colors focus:outline-hidden focus-visible:focus-ring-inset"
+                            className="relative md:hidden md:@max-[40rem]/header:inline-block text-white hover:text-accent active:opacity-75 transition-colors focus:outline-hidden focus-visible:focus-ring-inset rounded-sm"
                             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
                             aria-label="Toggle menu"
                             aria-expanded={mobileMenuOpen}
@@ -586,13 +590,14 @@ function Header(){
                         inert={mobileMenuOpen ? undefined : ''}
                         data-slot="header-menu-panel"
                     >
+                        {/* DECISION Phase 89.6-46 (ring-header-1): G1 focus-visible:rounded-sm OVER a square ring — measured radius 0, ring corner 0, clippedBy null, all six census cells (O01, the menu page links) (owner pick O-1 B, 2026-11-22; rule 10). The corner rounds only while the row holds keyboard focus, so the full-bleed row and its square hover ground are unchanged at rest. Changing this is a decision, not a cleanup. */}
                         <ul className="flex flex-col py-2">
                             {navLinks.map(({ href, label, isLink }) => (
                                 <li key={label}>
                                     {isLink ? (
                                         <Link
                                             href={href}
-                                            className="block px-4 py-3 text-white hover:text-accent hover:bg-surface-header-hover active:opacity-75 transition-colors focus:outline-hidden focus-visible:focus-ring-inset"
+                                            className="block px-4 py-3 text-white hover:text-accent hover:bg-surface-header-hover active:opacity-75 transition-colors focus:outline-hidden focus-visible:focus-ring-inset focus-visible:rounded-sm"
                                             onClick={() => setMobileMenuOpen(false)}
                                         >
                                             {label}
@@ -600,7 +605,7 @@ function Header(){
                                     ) : (
                                         <a
                                             href={href}
-                                            className="block px-4 py-3 text-white hover:text-accent hover:bg-surface-header-hover active:opacity-75 transition-colors focus:outline-hidden focus-visible:focus-ring-inset"
+                                            className="block px-4 py-3 text-white hover:text-accent hover:bg-surface-header-hover active:opacity-75 transition-colors focus:outline-hidden focus-visible:focus-ring-inset focus-visible:rounded-sm"
                                             onClick={() => setMobileMenuOpen(false)}
                                         >
                                             {label}

@@ -14,6 +14,7 @@ import * as React from 'react';
 import { cleanup, render, screen } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { expectFocusRingInset } from '@/test-utils/focusRingAssert';
 
 import { contrastRatio } from '../../lib/wcag';
 
@@ -145,5 +146,18 @@ describe('ThemeToggle — 52-X15 header hover (88.9-57)', () => {
     }
     expect(contrastRatio('#ffffff', rest.light)!).toBeCloseTo(15.03, 2);
     expect(contrastRatio('#ffffff', rest.dark)!).toBeCloseTo(17.97, 2);
+  });
+});
+
+// DECISION Phase 89.6-46 (ring-menu-row-1) in ThemeToggle.js: the phone menu row rounds its inset
+// ring's corners only while focused.
+describe('Phase 89.6-46 — the phone menu Theme row ring', () => {
+  it('the row draws the inset house ring with a 4px corner while focused, and stays square at rest (89.6-46 ring pin)', () => {
+    render(<ThemeToggle variant="row" label="Theme" />);
+    const row = screen.getAllByRole('button')[0];
+    const tokens = row.className.split(/\s+/);
+    expectFocusRingInset(tokens, 'the menu row');
+    expect(tokens, 'the corner rounds while the row holds keyboard focus').toContain('focus-visible:rounded-sm');
+    expect(tokens, 'the full-bleed row stays square at rest').not.toContain('rounded-sm');
   });
 });

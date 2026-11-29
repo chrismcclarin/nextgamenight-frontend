@@ -49,10 +49,11 @@ export default function ThemeToggle({ className = '', variant = 'icon', label })
     // header panel under `text-white` (1.06:1 on warm-50 vs 10.48:1 on warm-700).
     // Full reasoning at NotificationBell.js's marker; pinned by name in
     // `surfaceHoverSweep.test.ts` test 4b. Converging it is a decision, not a cleanup.
+    // DECISION Phase 89.6-46 (ring-menu-row-1): G1 focus-visible:rounded-sm OVER a square ring — measured radius 0, ring corner 0, clippedBy null, all six census cells (O01, the Theme row) (owner pick O-1 B, 2026-11-22; rule 10). The corner rounds only while the row holds keyboard focus, so the full-bleed row and its square hover ground are unchanged at rest. Changing this is a decision, not a cleanup.
     return (
       <button
         onClick={() => setTheme(isDark ? 'light' : 'dark')}
-        className="w-full text-left flex items-center gap-3 px-4 py-3 text-white text-sm hover:bg-surface-header-hover active:opacity-75 transition-colors focus:outline-hidden focus-visible:focus-ring-inset"
+        className="w-full text-left flex items-center gap-3 px-4 py-3 text-white text-sm hover:bg-surface-header-hover active:opacity-75 transition-colors focus:outline-hidden focus-visible:focus-ring-inset focus-visible:rounded-sm"
         aria-label={ariaLabel}
       >
         {icon}

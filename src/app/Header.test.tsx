@@ -14,6 +14,7 @@
 import * as React from 'react';
 import { act, render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { expectFocusRingInset } from '@/test-utils/focusRingAssert';
 
 const { auth, unreadState } = vi.hoisted(() => ({
   auth: {
@@ -639,6 +640,28 @@ describe('S2 (88.9-52 R4): from md the header falls back to the phone menu while
       expect(observers.filter((o) => o.live)).toHaveLength(0);
     } finally {
       vi.unstubAllGlobals();
+    }
+  });
+});
+
+// DECISION Phase 89.6-46 (ring-header-1) and (ring-header-2) in Header.js: the phone menu's page
+// links round their inset ring only while focused; the menu button rounds its ring (it paints no
+// ground of its own).
+describe('Phase 89.6-46 — the phone menu rings', () => {
+  it('the menu button and every menu page link draw the inset house ring with a 4px corner (89.6-46 ring pin)', () => {
+    render(<Header />);
+    const burger = toggle().className.split(/\s+/);
+    expectFocusRingInset(burger, 'the menu button');
+    expect(burger, 'the menu button rounds its ring').toContain('rounded-sm');
+    const panel = document.querySelector('[data-slot="header-menu-panel"]');
+    expect(panel, 'the phone menu panel').not.toBeNull();
+    const links = Array.from(panel!.querySelectorAll('ul a'));
+    expect(links.length, 'the menu page links').toBeGreaterThan(0);
+    for (const link of links) {
+      const tokens = link.className.split(/\s+/);
+      expectFocusRingInset(tokens, 'a menu page link');
+      expect(tokens, 'the corner rounds while the link holds keyboard focus').toContain('focus-visible:rounded-sm');
+      expect(tokens, 'the full-bleed link stays square at rest').not.toContain('rounded-sm');
     }
   });
 });

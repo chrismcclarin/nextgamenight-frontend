@@ -1615,3 +1615,16 @@ describe('R18 (89.6-26) — a notification row stacks its Accept and Decline bef
     }
   });
 });
+
+// DECISION Phase 89.6-46 (ring-menu-row-2) in NotificationBell.js: the phone menu row rounds its
+// inset ring's corners only while focused.
+describe('Phase 89.6-46 — the phone menu row ring', () => {
+  it('the row trigger draws the inset house ring with a 4px corner while focused, and stays square at rest (89.6-46 ring pin)', () => {
+    render(<NotificationBell user={{ sub: 'auth0|me' }} variant="row" label="Invites" />);
+    const trigger = screen.getByRole('button', { name: 'Invites notifications' });
+    const tokens = trigger.className.split(/\s+/);
+    expectFocusRingInset(tokens, 'the menu row');
+    expect(tokens, 'the corner rounds while the row holds keyboard focus').toContain('focus-visible:rounded-sm');
+    expect(tokens, 'the full-bleed row stays square at rest').not.toContain('rounded-sm');
+  });
+});

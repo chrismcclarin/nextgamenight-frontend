@@ -20,6 +20,7 @@ import * as React from 'react';
 import { render, screen, cleanup, waitFor, within, fireEvent, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { expectFocusRingInset } from '@/test-utils/focusRingAssert';
 
 vi.mock('@auth0/nextjs-auth0/client', () => ({
   useUser: () => ({ user: { sub: 'auth0|self', name: 'Self', email: 'self@example.test' }, isLoading: false }),
@@ -586,5 +587,18 @@ describe('R5 (88.9-52): the floating feedback button is a fixed size and is rais
     // footer's own 1rem side padding (two footers). 24 and 56 are the button's own px classes.
     expect(footer.match(/md:max-w-\[calc\(100%_-_88px_\+_1rem\)\]/g)?.length).toBe(2);
     expect(24 + 56 + 8).toBe(88);
+  });
+});
+
+// DECISION Phase 89.6-46 (ring-menu-row-3) in FeedbackButton.js: the phone menu row rounds its
+// inset ring's corners only while focused.
+describe('Phase 89.6-46 — the phone menu Feedback row ring', () => {
+  it('the row draws the inset house ring with a 4px corner while focused, and stays square at rest (89.6-46 ring pin)', () => {
+    render(<FeedbackButton variant="row" label="Feedback" onOpen={vi.fn()} />);
+    const row = screen.getByRole('button', { name: 'Send feedback' });
+    const tokens = row.className.split(/\s+/);
+    expectFocusRingInset(tokens, 'the menu row');
+    expect(tokens, 'the corner rounds while the row holds keyboard focus').toContain('focus-visible:rounded-sm');
+    expect(tokens, 'the full-bleed row stays square at rest').not.toContain('rounded-sm');
   });
 });
