@@ -182,7 +182,7 @@ const isCalendarStatus = (url: URL): boolean => /\/auth\/google\/status\/[^/]+$/
 // The collection card by its heading (with the BGG search open its toggle reads Hide Search):
 // e2e/support/largeTextSurfaces/profileB.ts ("The card is found by its heading here").
 const collectionCardByHeading = (page: Page): Locator => page.locator('.card').filter({ has: page.getByRole('heading', { level: 2, name: /^My Game Collection/ }) });
-// The phone block (src/app/userProfile/page.js ("<div className=\"mt-2\" ref={phoneInputRef}>")), found from a control inside it.
+// The phone block, found from a control inside it: src/app/userProfile/page.js ("ref={phoneInputRef}>")
 const phoneBlockOf = (inner: Locator): Locator => inner.locator('xpath=ancestor::div[@class="mt-2"][1]');
 const STAGED_PHONE = '+12025550143';
 const isSelfPhonePath = (url: URL): boolean => /\/users\/[^/]+\/phone$/.test(url.pathname);
@@ -411,9 +411,9 @@ const CENSUS_STATES: readonly CensusState[] = [
   // Row 66 (and row 69 if the frame's banner draws Sign in): the self read answered 401, so Profile
   // shows its session-dead frame, which takes focus (a tabindex -1 target). The page's one sign-in
   // redirect has already happened (its latch is set before the page loads), as when a person comes
-  // back from signing in and the token is still refused: src/lib/hooks/useSignInRedirect.ts
-  // ("const SIGN_IN_LATCH_PREFIX = 'ngauth:signinRedirect:';"). Without the latch the 401 sends the
-  // page to the sign-in route (first local attempt, plan 89.6-48).
+  // back from signing in and the token is still refused. The latch key's prefix:
+  // src/lib/hooks/useSignInRedirect.ts ("const SIGN_IN_LATCH_PREFIX = 'ngauth:signinRedirect:';")
+  // Without the latch the 401 sends the page to the sign-in route (first local attempt, plan 89.6-48).
   {
     id: 'S46-session-dead',
     surface: 'R16-availability',
