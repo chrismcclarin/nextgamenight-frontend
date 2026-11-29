@@ -41,7 +41,7 @@ import { groupId } from './support/largeTextSurfaces/group';
 import { isGroupsRead } from './support/largeTextSurfaces/home';
 import { isMagicValidate, isRsvpRespond, LINK_TOKEN, RSVP_PATH, signedOut } from './support/largeTextSurfaces/links';
 import { openMembers, withLongMember } from './support/largeTextSurfaces/members';
-import { stageNight } from './support/largeTextSurfaces/night';
+import { eventPath, stageNight } from './support/largeTextSurfaces/night';
 import { reachRecurring } from './support/largeTextSurfaces/profileA';
 import { QR_FIXTURE_URL } from './support/largeTextSurfaces/qr';
 import { routeMemberRoster } from './support/memberRoster';
@@ -1051,7 +1051,7 @@ const CENSUS_STATES: readonly CensusState[] = [
   // Row 7: the night page's ballot closed in a tie, seen by an organizer (stageNight makes every
   // member an owner): src/app/components/BallotSection.js ("if (needs_tie_break && isOrganizer) {")
   // stageNight is registered first, then this state's ballot route, so the newer route answers the
-  // ballot read; R05-event's reach then finds stageNight already registered. No pick is pressed.
+  // ballot read. No pick is pressed.
   {
     id: 'S21-ballot-tie',
     surface: 'R05-event',
@@ -1071,8 +1071,11 @@ const CENSUS_STATES: readonly CensusState[] = [
           },
         );
       }
-      await reachOf('R05-event')(page);
+      // The night is opened here, not by R05-event's reach: that reach waits for the open ballot's
+      // Voted line, which a closed, tied ballot never shows (first CI pair, 46242326808 and 46242332180).
+      await page.goto(eventPath());
       const main = page.getByRole('main');
+      await main.getByRole('heading', { level: 1, name: 'Game Night' }).waitFor({ state: 'visible', timeout: 15_000 });
       await main.getByRole('button', { name: TIED_BALLOT.tied_options[0].game_name }).waitFor({ state: 'visible', timeout: 15_000 });
       const root = main.getByRole('heading', { level: 3, name: 'Game Vote', exact: true }).locator('xpath=../..');
       await settleAnimations(root);

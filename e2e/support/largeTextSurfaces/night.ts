@@ -45,7 +45,7 @@ export const groupId = (): string => {
 };
 
 // The fixture night, derived as e2e/gamedetail-refresh-failed.spec.ts derives it ("const E2E_EVENT_DETAIL_PATH =").
-const eventPath = (): string => process.env.E2E_EVENT_DETAIL_PATH ?? `/gameDetail?event_id=1&group_id=${groupId()}`;
+export const eventPath = (): string => process.env.E2E_EVENT_DETAIL_PATH ?? `/gameDetail?event_id=1&group_id=${groupId()}`;
 const eventId = (): string => new URL(eventPath(), 'http://localhost').searchParams.get('event_id') ?? '1';
 
 export const LONG_NAME = 'Bartholomew Featherstonehaugh-Cholmondeley';
