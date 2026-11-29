@@ -116,9 +116,11 @@ export interface RingRoom {
   summary: string;
 }
 
-export async function readRingRoom(page: Page, control: Locator, label: string, options: { allowNoInk?: boolean } = {}): Promise<RingRoom> {
-  // The reader focuses by keyboard, waits for the control's transitions and throws on a non-house shape.
-  const ring = await focusRingMeasurement(page, control, label);
+export async function readRingRoom(page: Page, control: Locator, label: string, options: { allowNoInk?: boolean; focused?: boolean } = {}): Promise<RingRoom> {
+  // The reader focuses by keyboard (unless the caller says the control is already focused: the
+  // focused option of focusRingMeasurement), waits for the control's transitions and throws on a
+  // non-house shape.
+  const ring = await focusRingMeasurement(page, control, label, { focused: options.focused === true });
   await settleAnimations(control);
   const read = await control.evaluate((el) => {
     const box = el.getBoundingClientRect();
@@ -400,9 +402,15 @@ export const CENSUS_MIN_SIDE_ROOM = 5.5;
 // assert left at its default the same list drives one soft assertion per failure, so a named
 // census row fails exactly where it failed before; with assert false nothing is asserted and the
 // caller (the whole-tree census) reads the failures from the record it gets back.
-export async function measureRow(ctx: CensusContext, row: CensusRow, control: Locator, what = '', options: { assert?: boolean } = {}): Promise<CensusRecord> {
+//
+// focused (default off, Phase 89.6-45 D62): the caller has already given the control a keyboard
+// focus, so none of the reads focuses it again (focusByKeyboard presses Tab first, which moves the
+// focus to the next control: a panel around the control closes and its box scrolls). With it left
+// off every read focuses by keyboard exactly as before.
+export async function measureRow(ctx: CensusContext, row: CensusRow, control: Locator, what = '', options: { assert?: boolean; focused?: boolean } = {}): Promise<CensusRecord> {
   const { page, testInfo, theme, cell, census } = ctx;
   const assert = options.assert !== false;
+  const focused = options.focused === true;
   const where = `${row.id}${what ? ` ${what}` : ''} (${theme}, ${cell.width} x ${cell.height}, ${cell.mode}% text, ${testInfo.project.name})`;
   const base = {
     row: row.id,
@@ -425,7 +433,7 @@ export async function measureRow(ctx: CensusContext, row: CensusRow, control: Lo
   };
 
   if (row.kind === 'checkbox') {
-    await focusByKeyboard(page, control);
+    if (!focused) await focusByKeyboard(page, control);
     await settleAnimations(control);
     const read = await control.evaluate((el) => {
       const cs = getComputedStyle(el);
@@ -438,7 +446,7 @@ export async function measureRow(ctx: CensusContext, row: CensusRow, control: Lo
     // The written exception is pinned by the reader itself: it refuses the browser's own outline.
     let readerThrew = '';
     try {
-      await focusRingMeasurement(page, control, where);
+      await focusRingMeasurement(page, control, where, { focused });
     } catch (error) {
       readerThrew = error instanceof Error ? error.message : String(error);
     }
@@ -450,13 +458,13 @@ export async function measureRow(ctx: CensusContext, row: CensusRow, control: Lo
 
   let m: RingMeasurement;
   try {
-    m = await focusRingMeasurement(page, control, where);
+    m = await focusRingMeasurement(page, control, where, { focused });
   } catch (error) {
     const notHouse = error instanceof Error ? error.message : String(error);
     fail('not-house', `${where}: the house ring is not painted: ${notHouse}`);
     return finish({ ...base, notHouse, failures });
   }
-  const room = await readRingRoom(page, control, where, { allowNoInk: row.noInk === true });
+  const room = await readRingRoom(page, control, where, { allowNoInk: row.noInk === true, focused });
   const clippedBy = await readRingClip(control, m.reach);
   const ringRadius = room.radius + m.outlineOffset + m.outlineWidth;
 

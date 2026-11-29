@@ -30,7 +30,7 @@ import { join } from 'node:path';
 
 import { test, expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 
-import { assertTheme, forceLightMode } from './support/contrast';
+import { assertTheme, forceLightMode, settleUntilQuiet } from './support/contrast';
 import { expectNoApiWrites, settleAnimations } from './support/inFlight';
 import { ALL_ROWS, FULL_CELLS, applySweepCell, sweepWriteGuard, type SurfaceRow, type SweepCell } from './support/largeTextSurfaces/index';
 import { measureRow, type CensusContext, type CensusRecord } from './support/ringGeometry';
@@ -354,8 +354,15 @@ async function walkCell(page: Page, testInfo: TestInfo, row: SurfaceRow, reached
       const control = page.locator(`[data-ring-census-stop="${walk}-${n}"]`);
       const stop: StopRecord = { n, ...fields, kind, textControl: textControl === true, failures: [] };
       try {
-        // noInk: an empty input or a transparent hit zone draws nothing; its box stands in for its ink.
-        const record = await measureRow(ctx, { id: `${row.id}#${n}`, kind, noInk: true, textControl: textControl === true }, control, '', { assert: false });
+        // Wait until the stop and its ancestors run no animation for two frames, then measure
+        // WITHOUT measureRow's own keyboard focusing (focused): the control already holds the
+        // keyboard focus this walk gave it. noInk: an empty input or a transparent hit zone draws
+        // nothing; its box stands in for its ink.
+        // A row whose reach leaves the page clock paused (clock: held) never fires an animation
+        // frame, so its stops take the frame-free single-shot settle instead.
+        if (row.clock === 'held') await settleAnimations(control);
+        else await settleUntilQuiet(control);
+        const record = await measureRow(ctx, { id: `${row.id}#${n}`, kind, noInk: true, textControl: textControl === true }, control, '', { assert: false, focused: true });
         stop.failures = record.failures.map((failure) => ({ rule: failure.rule, message: maskText(failure.message).slice(0, 600) }));
         stop.radius = record.radius;
         stop.ringRadius = record.ringRadius;

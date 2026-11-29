@@ -743,6 +743,39 @@ export async function settleFocusTransitions(anchor: Locator): Promise<void> {
 }
 
 /**
+ * Wait until neither the control (its subtree included) nor any of its ancestors has run a finite
+ * animation or transition for two frames in a row (at most about 200 frames).
+ *
+ * settleFocusTransitions above takes ONE list of the control's animations and waits for each to
+ * finish; a transition that is cancelled and replaced while it runs (a hover change restarting a
+ * box-shadow transition) rejects its finished promise, which reads as settled while the replacement
+ * still runs. This one lists again every frame until two frames are quiet. Its caller is the
+ * whole-tree census (Phase 89.6-45, D62), which focuses each control itself; every other caller keeps
+ * the single-shot settle.
+ */
+export async function settleUntilQuiet(anchor: Locator): Promise<void> {
+  await anchor.evaluate(async (el) => {
+    const frame = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => resolve()));
+    const finite = (a: Animation): boolean => a.playState === 'running' && a.effect?.getComputedTiming().iterations !== Infinity;
+    const running = (): Animation[] => {
+      const found = el.getAnimations({ subtree: true }).filter(finite);
+      for (let up = el.parentElement; up; up = up.parentElement) found.push(...up.getAnimations().filter(finite));
+      return found;
+    };
+    let quiet = 0;
+    for (let rounds = 0; rounds < 200 && quiet < 2; rounds += 1) {
+      const now = running();
+      if (now.length === 0) quiet += 1;
+      else {
+        quiet = 0;
+        await Promise.all(now.map((a) => a.finished.catch(() => undefined)));
+      }
+      await frame();
+    }
+  });
+}
+
+/**
  * The two-tone keyboard ring (plan 89.6-12's focus-ring and focus-ring-inset utilities), read from
  * the OUTLINE plus the band layer of the box-shadow list.
  *
@@ -766,8 +799,12 @@ export async function settleFocusTransitions(anchor: Locator): Promise<void> {
  * there; the fill is read separately, and both are measured (lane R's O-1 rule: one band at least
  * 3:1 against the ground AND one band at least 3:1 against the fill).
  */
-export async function focusRingMeasurement(page: Page, anchor: Locator, label: string): Promise<RingMeasurement> {
-  await focusByKeyboard(page, anchor);
+export async function focusRingMeasurement(page: Page, anchor: Locator, label: string, options: { focused?: boolean } = {}): Promise<RingMeasurement> {
+  // focused (default off, Phase 89.6-45 D62): the caller has already given the control a keyboard
+  // focus (the whole-tree census presses Shift, then focuses it), so the reader does not focus it
+  // again; focusByKeyboard's Tab would move the focus to the next control first, which closes a
+  // panel or menu around this one and scrolls its box. Every other caller leaves it off.
+  if (!options.focused) await focusByKeyboard(page, anchor);
   await settleFocusTransitions(anchor);
   const probe = await probeElement(anchor, ['outline-style', 'outline-width', 'outline-offset', 'outline-color', 'box-shadow']);
   const style = (probe.computed['outline-style']?.raw ?? '').trim();
