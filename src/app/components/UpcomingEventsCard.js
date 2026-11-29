@@ -389,7 +389,11 @@ export default function UpcomingEventsCard({ events, showGroupName = false, load
                     e.stopPropagation();
                     setExpanded((open) => !open);
                   }}
-                  className="text-sm text-content-link cursor-pointer mt-1 ml-2 focus:outline-hidden focus-visible:focus-ring"
+                  /* DECISION Phase 89.6-46 (ring-upcoming-1): G1 rounded-sm and G2 side room paid back by
+                     a negative margin OVER a square ring tight on the words — measured: radius 0, ink to ring
+                     2px a side at 768 x 1024 / 200% (ring census, R01 family). ml-2 becomes ml-1 plus px-1, and
+                     -mr-1 pays back the right padding, so the words stay where they were (owner pick O-1 B, 2026-11-22; rule 10). Changing this is a decision, not a cleanup. */
+                  className="text-sm text-content-link cursor-pointer mt-1 ml-1 -mr-1 px-1 rounded-sm focus:outline-hidden focus-visible:focus-ring"
                 >
                   {expanded ? 'Show less' : `+ ${overflowCount} more`}
                 </button>

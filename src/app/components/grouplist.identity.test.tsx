@@ -9,8 +9,11 @@
 // Follows the established `<name>.identity.test.tsx` convention
 // (groupHomePage.identity.test.tsx shows the useSelfIdentity mocking approach).
 import * as React from 'react';
+import { readFileSync } from 'node:fs';
+import { join as joinPath } from 'node:path';
 import { render, screen, cleanup, waitFor, act, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { expectFocusRingInset } from '@/test-utils/focusRingAssert';
 
 const SELF_UUID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 
@@ -671,5 +674,23 @@ describe('X6 (88.9-60): a home card whose picture fails to load', () => {
     // The inline DECLARATION form: the title's class names the property in every arm.
     expect(failed, 'a picture that failed to load kept the photo text treatment').not.toContain('--t-paint-l: ');
     expect(failed, 'a card whose picture failed to load is not the card this group shows with no picture').toBe(none);
+  });
+});
+
+describe('the home list rings (89.6-46)', () => {
+  it('the list scroll area keeps 8px of scroll padding and the empty state Create button draws the inset ring (89.6-46 ring pin)', () => {
+    const source = readFileSync(joinPath(process.cwd(), 'src/app/components/grouplist.js'), 'utf8');
+    const classOf = (anchor: string) => {
+      const at = source.indexOf(anchor);
+      expect(at, anchor).toBeGreaterThan(-1);
+      const open = source.lastIndexOf('className="', at) + 'className="'.length;
+      return source.slice(open, source.indexOf('"', open)).split(/\s+/);
+    };
+    // BP-5: see the ring-home-1 marker in grouplist.js.
+    expect(classOf('flex-1 overflow-y-auto surface-flat-phone')).toContain('scroll-p-2');
+    // G4: see the ring-home-2 marker in grouplist.js (the empty state's Button; the header's keeps the outset ring).
+    const empty = source.slice(source.indexOf('ring-home-2'));
+    const open = empty.indexOf('className="') + 'className="'.length;
+    expectFocusRingInset(empty.slice(open, empty.indexOf('"', open)).split(/\s+/), 'the empty state Create button');
   });
 });

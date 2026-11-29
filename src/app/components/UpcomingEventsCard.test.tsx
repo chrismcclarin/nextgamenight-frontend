@@ -28,6 +28,7 @@ vi.mock('@/app/components/TimezoneProvider', () => ({
 }));
 
 import UpcomingEventsCard from './UpcomingEventsCard';
+import { expectFocusRing } from '@/test-utils/focusRingAssert';
 import { REGION_EMPTY_DWELL_MS } from '@/components/ui/StatusRegion';
 
 /** Fixed "now": Saturday 2026-08-22T12:00:00Z. The +7d boundary is 2026-08-29T12:00:00Z. */
@@ -379,6 +380,23 @@ describe('a refresh keeps the rows (88.6.1-62, D-09a / D-41, RF1)', () => {
     expect(document.activeElement).toBe(toggle);
     expect(toggle).toHaveAccessibleName('+ 2 more');
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('the overflow toggle rounds its ring and keeps side room paid back by a negative margin (89.6-46 ring pin)', () => {
+    renderCard({
+      events: [
+        ev('e1', '2026-08-23T23:00:00.000Z', 'Game One'),
+        ev('e2', '2026-08-24T23:00:00.000Z', 'Game Two'),
+        ev('e3', '2026-08-25T23:00:00.000Z', 'Game Three'),
+        ev('e4', '2026-08-26T23:00:00.000Z', 'Game Four'),
+      ],
+    });
+    const toggle = screen.getByRole('button', { name: /\+ 1 more/ });
+    expectFocusRing(toggle, 'the overflow toggle');
+    // G1 and G2, the words kept in place: see the ring-upcoming-1 marker in UpcomingEventsCard.js.
+    const tokens = toggle.className.split(/\s+/);
+    for (const token of ['rounded-sm', 'px-1', 'ml-1', '-mr-1']) expect(tokens).toContain(token);
+    expect(tokens).not.toContain('ml-2');
   });
 });
 

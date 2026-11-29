@@ -517,7 +517,12 @@ const GroupList = ({
 
       {/* 88.9-52 (W22): max-md:pt-0.5 leaves the 2px a hovered card lifts by (hover:-translate-y-0.5);
           below md this scroll area has no padding and cut the first card's lifted top edge. */}
-      <div className="flex-1 overflow-y-auto surface-flat-phone md:py-edge-page md:px-[4px] md:-mx-[4px] max-md:pt-0.5 pb-8 flex flex-col gap-4 max-md:max-h-[60vh]">
+      {/* DECISION Phase 89.6-46 (ring-home-1): BP-5 scroll-p-2 OVER a bare scroll region — measured: the
+          ring of a card control the browser scrolls to the area's edge on focus (the card title, the
+          members line, Invite member, the settings gear) was cut 4px at the bottom by this scroll area
+          (ring census, R01 family: 375 x 667, 320 x 568 and 768 x 1024 at 200%, the 215 zoom; plan 89.6-49 close run 46246689710). The padding only
+          moves where a focused control lands; nothing moves at rest (owner pick O-1 B, 2026-11-22; rule 10). Changing this is a decision, not a cleanup. */}
+      <div className="flex-1 overflow-y-auto surface-flat-phone md:py-edge-page md:px-[4px] md:-mx-[4px] max-md:pt-0.5 pb-8 flex flex-col gap-4 max-md:max-h-[60vh] scroll-p-2">
         {/* D-37 / D-50 / D-51: three mutually exclusive slots, chosen OVER the exclusive ternary
             that put the full banner in place of retained cards (see DECISION Phase 88.6.1-41
             (D-37, Req 9) above). The banner holds the list's place only while nothing loaded. */}
@@ -547,10 +552,18 @@ const GroupList = ({
             body="A group is your people plus the games you play. Make one and invite them."
             action={
               onCreateGroup ? (
+                /* DECISION Phase 89.6-46 (ring-home-2): G4 focus-ring-inset OVER the outset ring its
+                   container cuts — measured: at 320 x 568 / 200% this button fills the list's scroll
+                   area, which cut its outset ring 4px left and right (ring census R01-empty). The
+                   header's Create button keeps the outset ring (nothing cuts it). min-h-11 repeats the Button
+                   base on purpose: it is the ring census's narrowing token for this row (alone, the inset
+                   token is a strict subset of the Tabs primitive's row and is never credited; the ledger
+                   disambiguation names this button's stop) (owner pick O-1 B, 2026-11-22; rule 10). Changing this is a decision, not a cleanup. */
                 <Button
                   variant="primary"
                   onClick={onCreateGroup}
                   aria-label="Create new group"
+                  className="min-h-11 focus-visible:focus-ring-inset"
                 >
                   + Create New Group
                 </Button>
