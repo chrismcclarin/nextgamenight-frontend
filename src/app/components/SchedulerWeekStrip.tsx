@@ -160,10 +160,21 @@ function StripDayCell({
       // of being cut; the 2px corners the clip used to draw on its two fills are now on the fills
       // themselves (rounded-t-xs on the header zone, rounded-b-xs on the wash). GR (owner
       // 2026-11-22: 'Nothing is squeezed, shrunk, cut or broken to avoid stacking.').
-      className="flex min-h-14 flex-col rounded-xs active:opacity-75 transition-opacity duration-100 focus:outline-hidden focus-visible:focus-ring"
+      // DECISION Phase 89.6-46 (ring-strip-2): G1, a 4px corner while focused only (focus-visible:rounded-sm), OVER the
+      // resting 2px corner under the ring — measured radius 2 at 375 x 667 and the 215 zoom on D21-scheduler once the
+      // band was fixed (owner pick O-1 B, 2026-11-22; rule 10). Focus-only, because the cell's two fills round their
+      // own 2px corners at rest. Its G2 (ink to ring 5.14px at 320 x 568 / 200%) is an owner look item: any side room
+      // widens the seven day cells or shrinks their text. Changing this is a decision, not a cleanup.
+      className="flex min-h-14 flex-col rounded-xs active:opacity-75 transition-opacity duration-100 focus:outline-hidden focus-visible:focus-ring focus-visible:rounded-sm"
+      // DECISION Phase 89.6-46 (ring-strip-1): the selected inset is written BESIDE the house ring's band layer
+      // (var(--tw-ring-shadow), which the focus-ring utility fills while focused and Tailwind leaves empty
+      // otherwise), OVER the inline box-shadow alone, which replaced the utility's whole box-shadow and so drew
+      // the ring's outline without its inner band — measured not-house ("outline without its inner band") on the
+      // selected day of D21-scheduler in five census cells (owner pick O-1 B, 2026-11-22; rule 10). At rest the
+      // band layer is empty, so the selected day looks as before. Changing this is a decision, not a cleanup.
       style={
         selected
-          ? { boxShadow: 'inset 0 0 0 2px var(--color-btn-primary-bg)' }
+          ? { boxShadow: 'inset 0 0 0 2px var(--color-btn-primary-bg), var(--tw-ring-shadow, 0 0 transparent)' }
           : undefined
       }
     >
