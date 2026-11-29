@@ -302,8 +302,16 @@ describe('Phase 88.6 — the focus ring has exactly one home (UI-SPEC §12 A-2)'
     // NEGATIVE CONTROL on the stripper. `globals.css` carries `focus-visible` prose in its marker
     // blocks (8 raw occurrences as read 2026-09-15, incl. the literal `.btn:focus-visible`). If the
     // stripper silently returned the whole file, this comparison could not hold.
+    // AMENDED Phase 89.6-46 (ring-fade): globals.css now names the ring classes in three REST
+    // selectors (.focus-visible\:focus-ring, .peer-focus-visible\:focus-ring and
+    // .focus-visible\:focus-ring-inset: outline colour, width and offset with the style left none,
+    // so nothing is drawn at rest and focus has nothing to fade from). They are class selectors,
+    // never a :focus-visible selector, and draw no ring, so the one home stands; they are counted
+    // exactly and set aside before the prose count, so any other occurrence still fails here.
+    const restSelectors = countOf(stripped, 'focus-visible\\:');
+    expect(restSelectors, 'globals.css must name the ring classes in exactly three rest selectors (DECISION Phase 89.6-46 (ring-fade))').toBe(3);
     const rawRing = countOf(raw, 'focus-visible');
-    const strippedRing = countOf(stripped, 'focus-visible');
+    const strippedRing = countOf(stripped.split('focus-visible\\:').join(''), 'focus-visible');
     expect(
       rawRing,
       'globals.css should still carry `focus-visible` COMMENT prose (the 88.3-18 marker block). ' +

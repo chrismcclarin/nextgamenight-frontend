@@ -3202,6 +3202,33 @@ body {
   box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000), var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000);
 }
 
+/* DECISION Phase 89.6-46 (ring-fade): a ringed control rests with its ring's own outline colour,
+   width and offset (outline-style stays none, so nothing is drawn at rest), chosen OVER taking
+   outline-color out of the animated properties (a focused control's transition list would have to
+   be restated per control, and transition-all rows animate outline width and offset too) — so
+   keyboard focus flips only the outline style and there is nothing to fade from. Measured before
+   (plan 89.6-14's found-new, decision D7): transition-colors animated outline-color from the resting
+   currentColor, so at the instant of focus the Friends tab (inset ring) painted a solid outline in
+   its text colour (alpha 1) that faded out, and a footer link (outset ring) started its outer ring
+   in the text colour; pinned by e2e/focus-ring-fade.spec.ts ("89.6-46 (D7) the outline at the instant of focus").
+   The inset rule comes second so it wins where a Button carries both utilities, as the focused
+   inset rule does (src/app/focusRingUtility.test.ts ("3. both focus-visible ring utilities")).
+   Base layer, so any outline utility at a call site still wins. Owner pick O-1 B, 2026-11-22 (rule
+   10). Changing this is a decision, not a cleanup. */
+@layer base {
+  .focus-visible\:focus-ring,
+  .peer-focus-visible\:focus-ring {
+    outline-color: var(--focus-ring-outer);
+    outline-width: 2px;
+    outline-offset: 2px;
+  }
+  .focus-visible\:focus-ring-inset {
+    outline-color: transparent;
+    outline-width: 2px;
+    outline-offset: -2px;
+  }
+}
+
 /* DECISION Phase 88.6-05 (W19): `.btn`'s `border: none` RESET — and ONLY that one declaration —
    moves out of the unlayered block above into `@layer components`. The `.btn` CLASS itself stays
    UNLAYERED with every other declaration it has today (D-30).
