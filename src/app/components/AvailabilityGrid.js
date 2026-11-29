@@ -108,6 +108,27 @@ function writeCellClass(preference, disabled) {
   return `${CELL_BASE_CLASS} ${CELL_RING_CLASS}`;
 }
 
+// DECISION Phase 89.6-46 (ring-grid-2): a day checkbox that takes KEYBOARD focus scrolls the grid so the
+// checkbox and its ring sit 4px clear of the sticky time gutter on the left and of the grid's scroll edge
+// on the right, OVER the shared revealTabInStrip (src/lib/hooks/useScrollEdges.ts ("export function revealTabInStrip(")),
+// whose symmetric 2rem edge cue does not know the gutter (a checkbox revealed toward the left would stop
+// under it), and OVER scroll padding on the grid (BP-5), measured as doing nothing: the browser leaves a
+// focused checkbox that is still partly visible where it is (D68: seven census stops cut 3 to 14px, R03
+// at 375 x 667 and the 215 zoom). Gated on :focus-visible, which a pointer press on a checkbox does not
+// match, so nothing moves at rest or under a finger or a mouse (D76). Changing this is a decision, not a
+// cleanup.
+export function revealDayCheckbox(grid, gutter, input) {
+  if (!grid || !input || !input.matches(':focus-visible')) return;
+  const style = getComputedStyle(input);
+  const clear = (parseFloat(style.outlineWidth) || 0) + Math.max(0, parseFloat(style.outlineOffset) || 0) + 4;
+  const box = grid.getBoundingClientRect();
+  const rect = input.getBoundingClientRect();
+  const start = (gutter ? gutter.getBoundingClientRect().right : box.left + grid.clientLeft) + clear;
+  const end = box.left + grid.clientLeft + grid.clientWidth - clear;
+  if (rect.left < start) grid.scrollLeft -= start - rect.left;
+  else if (rect.right > end) grid.scrollLeft += rect.right - end;
+}
+
 /**
  * AvailabilityGrid - Paint-to-select availability grid component
  *
@@ -137,6 +158,8 @@ export default function AvailabilityGrid({
   const isDraggingRef = useRef(false);
   const [paintMode, setPaintMode] = useState('preferred'); // 'preferred' | 'if-need-be'
   const gridRef = useRef(null);
+  // The sticky gutter cell of the day checkbox row (the All toggle's): a revealed day checkbox clears it.
+  const checkboxGutterRef = useRef(null);
 
   // Plan 88.6.1-39: what the grid's one sr-only summary region says, and when. Declared here, at
   // the top, so every handler below can use it with no declaration-order hazard. `seq` keys the
@@ -1057,7 +1080,7 @@ export default function AvailabilityGrid({
           <div className="flex">
             {/* Select All toggle in the time-label spacer — same sticky
                 treatment as the label column so "All" never scrolls away. */}
-            <div className="w-12 sm:w-20 shrink-0 flex items-center justify-end pr-2 sticky left-0 z-10 bg-surface-card">
+            <div ref={checkboxGutterRef} className="w-12 sm:w-20 shrink-0 flex items-center justify-end pr-2 sticky left-0 z-10 bg-surface-card">
               {/* AC-18 extended 2026-09-14: this control was measured in the SAME 375px render as
                   the seven. Its <input> is w-3.5 h-3.5 (14px) — SMALLER than the seven's 16px —
                   inside a text-xs label, so its composite target was short of even WCAG 2.2 SC
@@ -1124,6 +1147,7 @@ export default function AvailabilityGrid({
                   aria-label={formatDayHeader(day)}
                   checked={!!dayFull[index]}
                   onChange={() => toggleDayCheck(index)}
+                  onFocus={(event) => revealDayCheckbox(gridRef.current, checkboxGutterRef.current, event.currentTarget)}
                   disabled={disabled}
                   className="w-4 h-4 accent-toggle-on cursor-pointer disabled:cursor-not-allowed"
                 />

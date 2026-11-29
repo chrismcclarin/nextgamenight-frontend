@@ -45,7 +45,7 @@ import { eventPath, stageNight } from './support/largeTextSurfaces/night';
 import { reachRecurring } from './support/largeTextSurfaces/profileA';
 import { QR_FIXTURE_URL } from './support/largeTextSurfaces/qr';
 import { routeMemberRoster } from './support/memberRoster';
-import { measureRow, type CensusContext, type CensusRecord } from './support/ringGeometry';
+import { measureRow, readRingClip, type CensusContext, type CensusRecord } from './support/ringGeometry';
 import { scrubbedFetch } from './support/scrubbedFetch';
 
 test.use({ screenshot: 'off', trace: 'off', video: 'off' });
@@ -1549,6 +1549,20 @@ async function walkCell(page: Page, testInfo: TestInfo, row: CensusRow, reached:
         stop.notHouse = message;
       }
       if (kind === 'checkbox') {
+        // DECISION Phase 89.6-46 (checkbox-cut): a checkbox stop's ring is held to the cut rule here, with the one ring-clip read (readRingClip) at the outline's own reach (its computed width plus offset), OVER adding the read to the checkbox branch of measureRow, which plan 46 may not edit (P4, D69). The read comes before the pixel read, which blurs and refocuses the checkbox. Without it a checkbox the browser left partly past a scroll edge passed the census (R03's day checkboxes, D68: seven stops cut 3 to 14px). Changing this is a decision, not a cleanup.
+        try {
+          const reach = await control.evaluate((el) => {
+            const cs = getComputedStyle(el);
+            return (parseFloat(cs.outlineWidth) || 0) + (parseFloat(cs.outlineOffset) || 0);
+          });
+          const clip = await readRingClip(control, reach);
+          if (clip !== null) {
+            stop.clippedBy = { by: maskText(clip.by), over: clip.over };
+            stop.failures.push({ rule: 'cut', message: maskText(`${row.id}#${n} (${cell.theme}, ${cell.width} x ${cell.height}, ${cell.mode}% text): the checkbox ring is cut off by ${clip.by} (per side: ${JSON.stringify(clip.over)})`).slice(0, 600) });
+          }
+        } catch (error) {
+          stop.failures.push({ rule: 'cut', message: maskText(`checkbox ring, cut read: could not be read: ${firstLine(error)}`).slice(0, 600) });
+        }
         // After measureRow, while the checkbox still holds focus (see the checkbox-ring-read marker).
         // A reading under measureRow's own ring floor (3:1), or no pixel that changes, is a ratio
         // failure: the contrast-floor route form, never an owner look item (P4).
