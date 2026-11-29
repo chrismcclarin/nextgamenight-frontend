@@ -10,6 +10,7 @@ import { Button } from '../../components/ui/Button';
 import { useFetchErrorState } from '../../components/ui/useFetchErrorState';
 import { FetchErrorBanner } from '../../components/ui/FetchErrorBanner';
 import { Input, SelectControl } from '../../components/ui/Input';
+import { revealTabInStrip } from '../../lib/hooks/useScrollEdges';
 import { logger, errCtx } from '@/lib/logger';
 
 const OWNER_FILTER_LABEL = 'Filter by owner';
@@ -32,6 +33,14 @@ export default function GroupLibrary({ groupId }) {
   const [libraryError, setLibraryError] = useState(null);
   const loaded = useRef(false);
   const mounted = useRef(true);
+  // The owner chip bar, and its keyboard reveal: see ring-library-1 at the bar.
+  const chipBarRef = useRef(null);
+  const revealChipByKeyboard = (e) => {
+    const chip = e.currentTarget;
+    let byKeyboard = false;
+    try { byKeyboard = chip.matches(':focus-visible'); } catch { byKeyboard = false; }
+    if (byKeyboard && chipBarRef.current) revealTabInStrip(chipBarRef.current, chip);
+  };
 
   useEffect(() => {
     mounted.current = true;
@@ -285,11 +294,17 @@ export default function GroupLibrary({ groupId }) {
           one chip 529px in a 304px window, so that name could not be read without scrolling
           sideways inside the bar) and OVER cutting the name (P1: text is never cut to fit). A
           chip that fits its window is unchanged at every size, the bar still scrolls sideways
-          between chips, and the All chip needs no cap. */}
-      <div role="group" aria-label={OWNER_FILTER_LABEL} className="mb-4 -mt-1 pt-1 overflow-x-auto flex gap-2 pb-1 -mx-1 px-1">
+          between chips, and the All chip needs no cap.
+          AMENDED Phase 89.6-46: owner pick O-1 = B, 2026-11-22 ('Two-colour ring, 2px: a thin inner
+          band plus a darker outer ring'); a chip reached by keyboard while partly outside the bar is
+          brought into view by the shared strip helper (ring-library-1 below); the bar's insets above
+          are unchanged. */}
+      {/* DECISION Phase 89.6-46 (ring-library-1): a chip that takes KEYBOARD focus while partly outside the bar is brought into view by the one shared strip helper (src/lib/hooks/useScrollEdges.ts ("export function revealTabInStrip(")), OVER BP-5 scroll-p-2 on the bar (the route's form; measured no effect: the browser scrolls a focused chip only when it is wholly hidden, so a chip 5 to 113px past the edge kept its ring cut with 0, 4 and 8px of scroll padding alike) and OVER scrolling on every focus (a tap on a part-hidden chip would scroll the bar at normal text: the D70 textarea finding) — measured cut right 9 on E2E Owner at 320 x 568 / 200%, clippedBy this bar, every census cell on R07-library (owner pick O-1 B, 2026-11-22; rule 10). The :focus-visible test is what keeps a tap unchanged: a button matches it after keyboard input, not after a tap or click (measured: a tap on a part-hidden chip leaves the bar where it was). Changing this is a decision, not a cleanup. */}
+      <div ref={chipBarRef} role="group" aria-label={OWNER_FILTER_LABEL} className="mb-4 -mt-1 pt-1 overflow-x-auto flex gap-2 pb-1 -mx-1 px-1">
         <button
           aria-pressed={selectedOwner === null}
           onClick={() => setSelectedOwner(null)}
+          onFocus={revealChipByKeyboard}
           className={`shrink-0 px-3 py-1 min-h-11 md:min-h-0 min-w-11 md:min-w-0 rounded-full text-sm font-bold active:opacity-75 transition-colors focus:outline-hidden focus-visible:focus-ring ${
             selectedOwner === null
               ? 'bg-btn-primary text-btn-primary-text'
@@ -303,6 +318,7 @@ export default function GroupLibrary({ groupId }) {
             key={member.user_id}
             aria-pressed={selectedOwner === member.user_id}
             onClick={() => setSelectedOwner(member.user_id === selectedOwner ? null : member.user_id)}
+            onFocus={revealChipByKeyboard}
             className={`shrink-0 max-w-full wrap-break-word px-3 py-1 min-h-11 md:min-h-0 min-w-11 md:min-w-0 rounded-full text-sm font-bold active:opacity-75 transition-colors focus:outline-hidden focus-visible:focus-ring ${
               selectedOwner === member.user_id
                 ? 'bg-btn-primary text-btn-primary-text'
@@ -320,7 +336,8 @@ export default function GroupLibrary({ groupId }) {
           <p className="text-content-secondary mb-3">No games found</p>
           <button
             onClick={clearFilters}
-            className="text-content-link hover:text-content-link-hover active:opacity-75 text-sm focus:outline-hidden focus-visible:focus-ring"
+            // DECISION Phase 89.6-46 (ring-library-2): G2 side room paid back by a negative margin, with G1 rounded-sm (rounded-sm px-1 -mx-1, the house form) OVER a ring tight on the words — measured radius 0, ink to ring 2px left and right, every census cell on S14-library-no-match (owner pick O-1 B, 2026-11-22; rule 10). Changing this is a decision, not a cleanup.
+            className="text-content-link hover:text-content-link-hover active:opacity-75 text-sm focus:outline-hidden focus-visible:focus-ring rounded-sm px-1 -mx-1"
           >
             Clear filters
           </button>
@@ -382,7 +399,8 @@ export default function GroupLibrary({ groupId }) {
                 onClick={() => setExpandedId(isExpanded ? null : game.id)}
                 aria-expanded={isExpanded}
                 aria-controls={`library-row-${game.id}`}
-                className="w-full flex flex-wrap items-center gap-x-3 gap-y-1 p-edge-card hover:bg-surface-hover active:opacity-75 transition-colors text-left focus:outline-hidden focus-visible:focus-ring-inset"
+                // DECISION Phase 89.6-46 (ring-library-3): G1, the card's inner corner (card radius less its 1px border, 11px) only while the row holds keyboard focus, OVER a square ring and OVER the menu's 4px rounded-sm: the card clips the row to its 11px inner curve, and screenshots at 375 x 667 (dark, 8x) showed the inset ring's corners shaved by that curve at 0 and 4px and whole at 11px — measured radius 0, ring corner 0, every census cell on R07-library and R07-library-open (owner pick O-1 B, 2026-11-22; rule 10). At rest the row is square as before. Changing this is a decision, not a cleanup.
+                className="w-full flex flex-wrap items-center gap-x-3 gap-y-1 p-edge-card hover:bg-surface-hover active:opacity-75 transition-colors text-left focus:outline-hidden focus-visible:focus-ring-inset focus-visible:rounded-[calc(var(--radius-card)_-_1px)]"
                 style={{ minHeight: '56px' }}
               >
                 <SafeImage
@@ -473,7 +491,8 @@ export default function GroupLibrary({ groupId }) {
                       e.stopPropagation();
                       router.push(`/gameDetail?game_id=${encodeURIComponent(game.id)}&group_id=${encodeURIComponent(groupId)}`);
                     }}
-                    className="mt-2 text-sm text-content-link hover:text-content-link-hover active:opacity-75 focus:outline-hidden focus-visible:focus-ring"
+                    // DECISION Phase 89.6-46 (ring-library-4): G2 side room paid back by a negative margin, with G1 rounded-sm (rounded-sm px-1 -mx-1) OVER a ring tight on the words — measured radius 0, ink to ring 2px left and right, every census cell on R07-library-open (owner pick O-1 B, 2026-11-22; rule 10). Changing this is a decision, not a cleanup.
+                    className="mt-2 text-sm text-content-link hover:text-content-link-hover active:opacity-75 focus:outline-hidden focus-visible:focus-ring rounded-sm px-1 -mx-1"
                   >
                     View game
                   </button>
@@ -507,7 +526,8 @@ function OwnerList({ owners, showAll, onToggleShowAll, onSelectOwner }) {
               e.stopPropagation();
               onSelectOwner(owner.user_id);
             }}
-            className="max-w-full text-content-link hover:text-content-link-hover hover:underline active:opacity-75 focus:outline-hidden focus-visible:focus-ring"
+            // DECISION Phase 89.6-46 (ring-library-5): G2 side room paid back by a negative margin, with G1 rounded-sm (rounded-sm px-1 -mx-1; the cap widens by the same 8px, max-w-[calc(100%+0.5rem)], so a capped long name keeps its room) OVER a ring tight on the words — measured radius 0, ink to ring 2px, every census cell on R07-library-open (owner pick O-1 B, 2026-11-22; rule 10). Changing this is a decision, not a cleanup.
+            className="max-w-[calc(100%+0.5rem)] text-content-link hover:text-content-link-hover hover:underline active:opacity-75 focus:outline-hidden focus-visible:focus-ring rounded-sm px-1 -mx-1"
           >
             {owner.username}
           </button>
@@ -519,7 +539,8 @@ function OwnerList({ owners, showAll, onToggleShowAll, onSelectOwner }) {
             e.stopPropagation();
             onToggleShowAll();
           }}
-          className="max-w-full text-content-link hover:text-content-link-hover hover:underline active:opacity-75 ml-1 focus:outline-hidden focus-visible:focus-ring"
+          // DECISION Phase 89.6-46 (ring-library-6): G2 side room paid back by a negative margin, with G1 rounded-sm: ml-1 becomes the 4px left padding (rounded-sm px-1 -mr-1), so the words stay where ml-1 put them, OVER a ring tight on the words — measured radius 0, ink to ring 2px, every census cell on R07-library-open (owner pick O-1 B, 2026-11-22; rule 10). Changing this is a decision, not a cleanup.
+          className="max-w-[calc(100%+0.5rem)] text-content-link hover:text-content-link-hover hover:underline active:opacity-75 focus:outline-hidden focus-visible:focus-ring rounded-sm px-1 -mr-1"
         >
           and {remaining} more
         </button>
