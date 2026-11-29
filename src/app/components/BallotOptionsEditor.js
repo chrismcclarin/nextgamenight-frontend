@@ -59,7 +59,10 @@ export default function BallotOptionsEditor({ ballotOptions, setBallotOptions, b
                  The `aria-label` and the `title` below are carried VERBATIM: the
                  `DECISION Phase 88-28 (Req 4, UI-SPEC §7.3)` marker forbids dropping or
                  deduplicating either. */
-              className="text-content-status-error hover:text-content-status-error text-lg px-2 py-1 shrink-0 min-h-11 min-w-11 inline-flex items-center justify-center focus:outline-hidden focus-visible:focus-ring"
+              /* DECISION Phase 89.6-46 (ring-ballot-1): G1 rounded-sm OVER a square ring — measured radius 0, clippedBy null,
+                 every census cell on S07-ballot-editor (owner pick O-1 B, 2026-11-22; rule 10). The control has no resting
+                 ground or border, so the corner paints only with the ring. Changing this is a decision, not a cleanup. */
+              className="text-content-status-error hover:text-content-status-error text-lg px-2 py-1 shrink-0 min-h-11 min-w-11 inline-flex items-center justify-center focus:outline-hidden focus-visible:focus-ring rounded-sm"
               /* DECISION Phase 88-28 (Req 4, UI-SPEC §7.3): the `aria-label` is the accessible
                  name and the `title` is KEPT only for the desktop tooltip — a bare `title` does
                  NOT satisfy §7.3 (not reliably exposed by screen readers, invisible on touch).
