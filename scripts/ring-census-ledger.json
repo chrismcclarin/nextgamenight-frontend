@@ -114,7 +114,14 @@
     "src/app/components/createEvent.js|ring|active:opacity-75 bg-surface-elevated disabled:cursor-not-allowed disabled:opacity-50 focus-visible:focus-ring focus:outline-hidden hover:bg-surface-hover min-h-11 min-w-11 px-2 py-1 rounded-sm text-content-secondary text-sm": "89.6-46: G4 inset at src/app/components/createEvent.js",
     "src/app/components/createEvent.js|ring|active:opacity-75 bg-surface-elevated disabled:cursor-not-allowed disabled:opacity-50 focus-visible:focus-ring focus:outline-hidden hover:bg-surface-hover min-h-11 px-2 py-1 rounded-sm text-content-secondary text-xs": "89.6-46: G4 inset at src/app/components/createEvent.js",
     "src/app/userProfile/page.js|button|Cancel": "89.6-46: G4 inset at src/app/userProfile/page.js",
-    "src/app/userProfile/page.js|ring|flex focus-visible:focus-ring-inset focus:outline-hidden gap-2 items-center justify-center min-h-12 rounded-b-card scroll-mt-20 text-content-primary text-sm w-full": "89.6-46: G1 radius at src/app/userProfile/page.js"
+    "src/app/userProfile/page.js|ring|flex focus-visible:focus-ring-inset focus:outline-hidden gap-2 items-center justify-center min-h-12 rounded-b-card scroll-mt-20 text-content-primary text-sm w-full": "89.6-46: G1 radius at src/app/userProfile/page.js",
+    "CS3-game-join-401|a block w-full text-center text-sm": "89.6-46: house ring at src/app/invite/game/[token]/page.js",
+    "S27-game-transient|a block w-full text-center text-sm": "89.6-46: house ring at src/app/invite/game/[token]/page.js",
+    "S13-history-no-match|button text-content-link hover:text-content-link-hover active:opacity-75 text-sm": "89.6-46: G1 radius at src/app/components/GroupGamesList.js; 89.6-46: G2 side room at src/app/components/GroupGamesList.js",
+    "S14-library-no-match|button text-content-link hover:text-content-link-hover active:opacity-75 text-sm": "89.6-46: G1 radius at src/app/components/GroupLibrary.js; 89.6-46: G2 side room at src/app/components/GroupLibrary.js",
+    "src/app/components/FriendInvitePanel.js|ring|block break-all focus-visible:focus-ring focus:outline-hidden mt-1 text-center text-content-link text-sm underline w-full": "89.6-46: G1 radius at src/app/components/FriendInvitePanel.js; 89.6-46: G2 side room at src/app/components/FriendInvitePanel.js",
+    "src/app/components/QRCodeModal.js|ring|block break-all focus-visible:focus-ring focus:outline-hidden mb-3 text-content-link text-sm underline": "89.6-46: G1 radius at src/app/components/QRCodeModal.js; 89.6-46: G2 side room at src/app/components/QRCodeModal.js",
+    "src/app/gameDetail/page.js|ring|focus-visible:focus-ring focus:outline-hidden hover:underline inline-flex items-center md:min-h-0 min-h-11 text-content-link": "89.6-46: G1 radius at src/app/gameDetail/page.js; 89.6-46: G2 side room at src/app/gameDetail/page.js"
   },
   "disambiguations": {
     "src/app/components/CalendarListView.js|ring|focus-visible:focus-ring-inset min-h-11 w-full": "D04#5@320x568-dark-200",
@@ -143,6 +150,13 @@
     "src/app/userProfile/page.js|ring|focus-visible:focus-ring focus:outline-hidden hover:text-content-link-hover text-content-link transition-colors": "S35-breadcrumb#1@320x568-dark-200",
     "src/app/userProfile/page.js|ring|focus-visible:focus-ring focus:outline-hidden rounded-sm scroll-mt-20 text-content-primary": "S45-collection-open#12@320x568-dark-200",
     "src/components/ui/Switch.tsx|ring|focus-visible:focus-ring focus:outline-hidden": "S41-notification-prefs#1@320x568-dark-200",
-    "src/app/components/MemberChipStack.tsx|ring|active:opacity-75 focus-visible:focus-ring focus:outline-hidden": "R01#22@320x568-dark-200"
+    "src/app/components/MemberChipStack.tsx|ring|active:opacity-75 focus-visible:focus-ring focus:outline-hidden": "R01#22@320x568-dark-200",
+    "src/app/availability-form/[token]/page.js|button|Try again": "S25-availability-error#1@320x568-dark-200",
+    "src/app/components/FeedbackForm.js|button|Submit": "S16-report-typed#2@320x568-dark-200",
+    "src/app/components/GroupGamesList.js|ring|active:opacity-75 focus-visible:focus-ring focus:outline-hidden hover:text-content-link-hover text-content-link text-sm": "S13-history-no-match#1@320x568-dark-200",
+    "src/app/components/GroupLibrary.js|ring|active:opacity-75 focus-visible:focus-ring focus:outline-hidden hover:text-content-link-hover text-content-link text-sm": "S14-library-no-match#1@320x568-dark-200",
+    "src/app/invite/accept/page.js|button|Go Home": "CS1-invite-accepted#2@320x568-dark-200",
+    "src/app/invite/game/[token]/page.js|button|Go Home": "S26-game-expired#1@320x568-dark-200",
+    "src/app/restore/group/[token]/page.tsx|button|Go Home": "S30-restore-preview-error#2@320x568-dark-200"
   }
 }
