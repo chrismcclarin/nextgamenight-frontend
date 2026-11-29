@@ -25,6 +25,7 @@
 //
 // DECISION Phase 89.6-45 (census-walk): one test per surface row Tabs through every census cell on one reached page and measures with the geometry spec's measureRow OVER a census spec with its own reader — two readers of one rule drift; Tab only, never Enter or Space, so the walk presses nothing. Changing this is a decision, not a cleanup.
 // AMENDED Phase 89.6-45 (D62, method M-B): the walk enumerates the scope's tabbable elements and focuses each (pointer parked, then for each: blur if it holds focus, Shift, focus, follow where focus lands) OVER the Tab walk. The Tab walk misread five surfaces in CI run 46203088862: a Radix roving root first in the scope hands focus to its active tab, so the start check failed (R16-availability 0 of 17 stops, R16-specific 0 of 9); a time input keeps focus across its inner fields, so the next Tab read as a stop already seen (D25 3 of 14, D25-members 3 of 15, D26 3 of 15); a Tab press closed three panels (O03 to O05 ended closed); and the pointer the reach left over a Button restarted its 250 ms box-shadow transition mid-read (D07-leave Confirm Leave misread its band 6 in 20 local walks). Enumerate-and-focus matched the DOM's true count on 11 of 11 surfaces and gave identical red lists in 66 of 66 cells (planning:.planning/phases/89.6-large-text-200-method-test-ci-coverage-audit-inserted-2026-1/execute/89.6-45-census/RESEARCH-FINDINGS.md ("## Q4. The method")). What it cannot see: Tab ORDER defects, non-current items of a roving group, tabindex -1 focus targets. Shift is the one key pressed: it sets keyboard modality so :focus-visible matches, and acts on nothing.
+// AMENDED Phase 89.6-45 (plan review R1): census-only states in CENSUS_STATES open a menu, popover or panel in their reach, under the same write guard, as the sweep's reaches do; the walk itself presses no key that acts (Shift only, per the D62 amendment above; the plan's wording "still presses only Tab" predates D62).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -61,6 +62,41 @@ const cellsOf = (theme: 'dark' | 'light'): SweepCell[] => {
 
 // Every surface row, each state its own row (a row id is unique among all rows, so it names the results file).
 const ROWS: readonly SurfaceRow[] = ALL_ROWS;
+
+// Census-only states (CENSUS_STATES). A state renders controls no sweep row reaches: a menu, a
+// popover, a panel, a tab, or data staged by an answered read (a write the page sends on its own is
+// answered IN the browser, never let through, D62 ruling 3). Each entry borrows the page, answers
+// and write guard of one sweep row (surface) and opens the state in its own reach; it becomes one
+// census test titled like a sweep row's, registered with sweepWriteGuard before navigating, walked
+// by the same enumerate-and-focus walk, and ended with expectNoApiWrites. A reach that writes fails
+// loudly and is replaced, never kept.
+//
+// THE FLOOR RULE. The census step's executed floor in .github/workflows/ci.yml equals the number of
+// listed census tests (one per sweep row and one per state): an entry added here raises that floor
+// in the same commit (zero margin, C-10).
+//
+// EMPTY ON PURPOSE: plan 89.6-48 (a gap plan inside this phase, D62 ruling 2) stages the states the
+// join's missing rows need; the ledger's reasons name them as "89.6-48: stage <state> for <row>".
+interface CensusState {
+  /** Unique among sweep rows and states: names the test and its results file. */
+  id: string;
+  /** The sweep row (ALL_ROWS) whose page, answers and write guard the state borrows. */
+  surface: string;
+  /** Opens the state under that guard and returns its scope, as a sweep row's reach does; never a write. */
+  reach: NonNullable<SurfaceRow['reach']>;
+}
+
+const CENSUS_STATES: readonly CensusState[] = [];
+
+/** Each state as a row of its own: the borrowed sweep row with the state's id and reach. */
+const STATE_ROWS: readonly SurfaceRow[] = CENSUS_STATES.map((state) => {
+  const base = ALL_ROWS.find((row) => row.id === state.surface);
+  if (!base) throw new Error(`census state ${state.id}: ${state.surface} is not a sweep row`);
+  if (ALL_ROWS.some((row) => row.id === state.id) || CENSUS_STATES.filter((other) => other.id === state.id).length > 1) {
+    throw new Error(`census state ${state.id}: the id is taken (a state id is unique among sweep rows and states)`);
+  }
+  return { ...base, id: state.id, state: state.id, reach: state.reach, status: 'enforced', extras: undefined };
+});
 
 const firstLine = (error: unknown): string => String(error instanceof Error ? error.message : error).split('\n')[0];
 
@@ -500,7 +536,7 @@ async function runRow(page: Page, row: SurfaceRow, testInfo: TestInfo): Promise<
   ).toEqual([]);
 }
 
-for (const row of ROWS) {
+for (const row of [...ROWS, ...STATE_ROWS]) {
   test(`${row.id} (ring census, 89.6-45): every focus stop measured in every census cell`, async ({ page }, testInfo) => {
     test.setTimeout(900_000);
     await runRow(page, row, testInfo);
