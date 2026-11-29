@@ -623,7 +623,11 @@ function GameInvitePage() {
             )}
             <Link
               href="/"
-              className="block w-full text-center text-sm text-content-muted hover:text-content-secondary mt-2"
+              /* DECISION Phase 89.6-46 (ring-gameinvite-1): shared focus-ring utility with G1 rounded-sm
+                 OVER the browser's own outline plan 13 missed — measured: not-house (outline auto 1px)
+                 in every census cell (S27-game-transient, CS3-game-join-401). No side room needed: the
+                 words are centred in a full-width link (owner pick O-1 B, 2026-11-22; rule 10). Changing this is a decision, not a cleanup. */
+              className="block w-full text-center text-sm text-content-muted hover:text-content-secondary mt-2 rounded-sm focus:outline-hidden focus-visible:focus-ring"
             >
               Go Home
             </Link>

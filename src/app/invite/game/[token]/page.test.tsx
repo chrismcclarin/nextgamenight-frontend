@@ -54,6 +54,7 @@ vi.mock('@/lib/api', async (importOriginal) => {
 
 import GameInvitePage from './page';
 import { eventsAPI, ApiError } from '@/lib/api';
+import { expectFocusRing } from '@/test-utils/focusRingAssert';
 
 type Mock = ReturnType<typeof vi.fn>;
 const preview = () => eventsAPI.getEventInvitePreview as unknown as Mock;
@@ -751,5 +752,18 @@ describe('invite/game/[token] — the connection hint by cause (88.9-52: PIX-5, 
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     await screen.findByText('Something went wrong on our end. Please try again shortly.');
     expectCard('after Retry, 5xx', false);
+  });
+});
+
+describe('the transient error card (89.6-46)', () => {
+  it('Go Home draws the house ring with a 4px corner (89.6-46 ring pin)', () => {
+    // Source read: the link sits in the error-transient branch, which the join and preview tests
+    // above reach; its class string is pinned here so the ring cannot fall back to the browser's.
+    const source = readFileSync(join_path(process.cwd(), 'src/app/invite/game/[token]/page.js'), 'utf8');
+    const at = source.indexOf('className="block w-full text-center text-sm text-content-muted');
+    expect(at, 'the Go Home link class string').toBeGreaterThan(-1);
+    const classes = source.slice(at + 'className="'.length, source.indexOf('"', at + 'className="'.length)).split(/\s+/);
+    expectFocusRing(classes, 'Go Home');
+    for (const token of ['focus:outline-hidden', 'rounded-sm']) expect(classes).toContain(token);
   });
 });
