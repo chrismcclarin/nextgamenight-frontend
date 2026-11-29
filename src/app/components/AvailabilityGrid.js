@@ -89,11 +89,23 @@ const CELL_PREFERRED_CLASS = 'transition-colors duration-75 dark:bg-surface-avai
 // none. The legend's If Need Be swatch carries it too. Marker with the measurements:
 // src/app/globals.css ("an If Need Be cell, and its").
 const CELL_IF_NEED_BE_CLASS = 'transition-colors duration-75 dark:bg-surface-avail-if-need-be avail-if-need-be-stripe';
+// DECISION Phase 89.6-46 (ring-grid-1): every write cell draws G4, the shared inset ring (focus-ring-inset),
+// with G1 a 4px corner while focused only (focus-visible:rounded-sm), OVER the browser's own outline plan 13
+// missed (auto 1px, measured not-house on R03 and R03-grid in every census cell) and OVER the outset house
+// ring: the cell fills its 76px column, so an outset ring would run under the sticky time gutter on the
+// first column and past the grid's scroll edge on the last, where arrow keys take focus (owner pick O-1 B,
+// 2026-11-22; rule 10). The ring is added HERE, by the container, OVER adding it inside the shared WriteCell,
+// whose no-className path must stay exactly the preference colour (the 84-05 contract its prop doc states and
+// src/app/components/heatmap/WriteCell.test.tsx ("verbatim preferenceColor className (byte-identical)") pins). Focus-only corners, because a painted cell shows its square shape at rest. One
+// constant for all three states, so the census has one row to credit. Changing this is a decision, not a
+// cleanup.
+const CELL_RING_CLASS = 'focus:outline-hidden focus-visible:focus-ring-inset focus-visible:rounded-sm';
+
 function writeCellClass(preference, disabled) {
-  if (disabled) return CELL_BASE_CLASS;
-  if (preference === 'preferred') return CELL_PREFERRED_CLASS;
-  if (preference === 'if-need-be') return CELL_IF_NEED_BE_CLASS;
-  return CELL_BASE_CLASS;
+  if (disabled) return `${CELL_BASE_CLASS} ${CELL_RING_CLASS}`;
+  if (preference === 'preferred') return `${CELL_PREFERRED_CLASS} ${CELL_RING_CLASS}`;
+  if (preference === 'if-need-be') return `${CELL_IF_NEED_BE_CLASS} ${CELL_RING_CLASS}`;
+  return `${CELL_BASE_CLASS} ${CELL_RING_CLASS}`;
 }
 
 /**
