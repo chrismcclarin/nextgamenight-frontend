@@ -974,6 +974,18 @@ describe('friends — the Friends tab, the bulk invite and its outcome (88.6.1-4
     expect(tabs[1]).not.toHaveAttribute('aria-current');
   });
 
+  it('every tab rounds its inset ring while it holds keyboard focus, and stays square at rest (89.6-46 ring pin)', async () => {
+    renderFriends();
+    await screen.findByText('Dana');
+    for (const name of [/^Friends/, /^Requests/, /^Sent/]) {
+      const tab = screen.getByRole('button', { name });
+      expectFocusRingInset(tab, String(name));
+      // G1, focus-only: see the ring-friends-1 marker in page.js.
+      expect(tab.className.split(/\s+/)).toContain('focus-visible:rounded-sm');
+      expect(tab.className.split(/\s+/)).not.toContain('rounded-sm');
+    }
+  });
+
   // 88.9-52 R4 S3 (the round-3 capture). Two defects in what R11 built. (1) At 200% text the
   // three tabs came to 549px in a 311px strip and the PAGE scrolled sideways, with Sent off
   // screen: the strip now scrolls inside itself, the house rule for a tab strip

@@ -1427,7 +1427,8 @@ function FriendsPage() {
                                     }
                                 }}
                                 aria-current={activeTab === key ? 'true' : undefined}
-                                className={`inline-flex items-center justify-center shrink-0 whitespace-nowrap px-3 text-sm transition-colors relative focus:outline-hidden focus-visible:focus-ring-inset min-h-11 min-w-11 ${
+                                /* DECISION Phase 89.6-46 (ring-friends-1): G1 focus-visible:rounded-sm OVER a square ring — measured: radius 0 and ring corner 0 on every tab in every census cell (R04, R04-partial, R04-empty). Focus-only, so the resting underline keeps its square ends (the Tabs primitive's form, DECISION Phase 89.6-46 (ring-tabs-1)) (owner pick O-1 B, 2026-11-22; rule 10). Changing this is a decision, not a cleanup. */
+                                className={`inline-flex items-center justify-center shrink-0 whitespace-nowrap px-3 text-sm transition-colors relative focus:outline-hidden focus-visible:focus-ring-inset focus-visible:rounded-sm min-h-11 min-w-11 ${
                                     activeTab === key
                                         ? 'border-b-2 border-tab-indicator pt-[2px] text-content-primary focus-visible:border-b-0 focus-visible:pb-[2px] focus-visible:inset-shadow-[0_-2px_0_0_var(--color-tab-indicator-line)]'
                                         : 'text-content-secondary hover:text-content-primary'
