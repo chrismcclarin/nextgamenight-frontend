@@ -82,7 +82,7 @@ const reachRsvpUsed: SurfaceRow['reach'] = async (page) => {
 // the four writes (the row-list test's scan of the backend names every writing GET), but each is
 // answered in the browser anyway: the answer carries the longest names a link page can show, and
 // nothing reaches the backend.
-const LINK_TOKEN = 'large-text-sweep-token';
+export const LINK_TOKEN = 'large-text-sweep-token';
 const TWO_SENTENCE_DESCRIPTION = 'We meet every other Friday for heavy euro games and a long dinner. Bring a snack and your favourite strategy.';
 const answerByPath =
   (part: string, body: unknown): SurfaceRow['answers'] =>

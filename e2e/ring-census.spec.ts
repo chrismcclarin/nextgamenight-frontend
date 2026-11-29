@@ -34,6 +34,7 @@ import { test, expect, type Locator, type Page, type TestInfo } from '@playwrigh
 import { assertTheme, forceLightMode, settleUntilQuiet } from './support/contrast';
 import { expectNoApiWrites, settleAnimations } from './support/inFlight';
 import { ALL_ROWS, FULL_CELLS, applySweepCell, sweepWriteGuard, type SurfaceRow, type SweepCell } from './support/largeTextSurfaces/index';
+import { LINK_TOKEN } from './support/largeTextSurfaces/links';
 import { reachRecurring } from './support/largeTextSurfaces/profileA';
 import { measureRow, type CensusContext, type CensusRecord } from './support/ringGeometry';
 import { scrubbedFetch } from './support/scrubbedFetch';
@@ -227,6 +228,8 @@ async function localDateTime(page: Page, days: number): Promise<string> {
     return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}T19:00`;
   }, days);
 }
+// The link pages' own writes, by path: src/lib/api.ts ("apiFetch('/invites/accept-by-token', {")
+const isInviteAccept = (url: URL): boolean => url.pathname.endsWith('/invites/accept-by-token');
 /** A reach that opens Profile and returns one card, found by its level-2 heading. */
 const profileCard =
   (heading: string): CensusState['reach'] =>
@@ -576,6 +579,23 @@ const CENSUS_STATES: readonly CensusState[] = [
       await root.waitFor({ state: 'visible', timeout: 15_000 });
       await settleAnimations(root);
       return { root };
+    },
+  },
+
+  // ---- Plan 89.6-49: the link pages a signed-in visitor acts on (D62 ruling 3) ----
+  // Rows 36 and 37: the invite accept page, signed IN (cookies kept: the accept runs only for a
+  // signed-in visitor). The page posts the accept on load; that POST is answered here with success
+  // and a placeholder group id, which the accepted branch reads for Go to Group:
+  // src/app/invite/accept/page.js ("setGroupId(result.group_id || null);")
+  // Go to Group and Go Home are never pressed.
+  {
+    id: 'CS1-invite-accepted',
+    surface: 'R09',
+    reach: async (page) => {
+      await routeWrite(page, isInviteAccept, 'POST', 200, { success: true, group_id: 'large-text-sweep-group' });
+      await page.goto(`/invite/accept?token=${LINK_TOKEN}`);
+      await page.getByRole('link', { name: 'Go to Group', exact: true }).waitFor({ state: 'visible', timeout: 15_000 });
+      return { root: page.locator('main') };
     },
   },
 ];
