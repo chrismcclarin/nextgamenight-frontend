@@ -1373,5 +1373,7 @@ describe('the colour swatches ring (89.6-46)', () => {
       for (const token of ['px-1', '-mx-1', 'w-[calc(100%+0.5rem)]', 'max-w-[4.5rem]', 'rounded-lg']) expect(tokens, name).toContain(token);
       expect(tokens, `${name}: the old sizing pair`).not.toContain('max-w-16');
     }
+    const grid = screen.getByRole('group', { name: /choose a default color/i });
+    for (const token of ['-mx-1', 'px-1']) expect(grid.className.split(/\s+/), 'the swatch grid holds the side room of its swatches').toContain(token);
   });
 });

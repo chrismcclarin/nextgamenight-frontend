@@ -988,7 +988,8 @@ export default function GroupSettings({ group, user, onClose, onUpdate, userRole
                 eight as a LABELLED set rather than a bare row of buttons — the
                 visible <p> above is already the label, it just was not wired to
                 them. */}
-            <div className="grid gap-2 justify-items-center" style={{ gridTemplateColumns: upToFourColumns('2.75rem') }} role="group" aria-labelledby="group-colour-choice">
+            {/* AMENDED Phase 89.6-46 (ring-settings-1): the grid takes -mx-1 px-1 (padding paid back by a negative margin, so its columns and every swatch stay where they were) OVER leaving it bare: the swatches widened 4px each side for their ring room, and where a column is narrower than the swatch cap (320 wide) the outer two then reached 4px past the grid (CI run 46288786327: scrollWidth 274 against clientWidth 270 at 320, e2e/group-settings-danger.spec.ts ("the picker does not force horizontal scroll at 320px either")). Changing this is a decision, not a cleanup. */}
+            <div className="grid gap-2 justify-items-center -mx-1 px-1" style={{ gridTemplateColumns: upToFourColumns('2.75rem') }} role="group" aria-labelledby="group-colour-choice">
               {GROUP_COLOUR_PRESETS.map((preset) => {
                 /* The swatch is a RENDER site, so it shows the tint: a swatch
                    must preview what you will actually get. The stored value it
