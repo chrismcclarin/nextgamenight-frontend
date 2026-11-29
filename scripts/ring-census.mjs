@@ -37,8 +37,9 @@
 //   (1) ring: the ring rows whose key tokens are all in the stop's class list (the ring host's
 //       class list for the peer form), kept only when maximal (a key that is a strict subset of
 //       another candidate's key is dropped). One row left: credited. More: ambiguous, none credited.
-//       (Phase 89.6-45 D62: a candidate's key is judged together with the literals written beside it
-//       in the same cn() call or array that are wholly on the stop; see the AMENDED note in the join.)
+//       (Phase 89.6-45 D62: a candidate is dropped only when another's key strictly holds its key
+//       plus the literals written beside it in the same cn() call or array that are wholly on the
+//       stop; those literals never break a tie. See the AMENDED note in the join.)
 //   (2) button: the static Button rows whose key is the stop's accessible name and whose
 //       narrowing tokens are all in the stop's class list, kept only when maximal (a row whose
 //       narrowing is a strict subset of another candidate's is dropped; Phase 89.6-45 D62
@@ -385,13 +386,18 @@ export function joinResults(list, rawSurfaces) {
         const credited = [];
 
         // (1) ring rows: every key token in the class list, maximal keys only.
-        // AMENDED Phase 89.6-45 (D62, research Q3 finding 1): a candidate's tokens on this stop are
-        // its key PLUS every literal written beside it in the same cn() call or array whose tokens
-        // are all on the stop, and maximal is judged on those, OVER the key alone. On the key alone a
-        // row whose ring is one cn() argument lost to another file's longer literal: Input.tsx's
-        // one-token ring literal could never be credited (every input stop also holds the two-token
-        // key Button.tsx shares) and NextGameNightCard's button was credited to MemberChipStack.tsx.
-        // A literal counts only when it is wholly on the stop.
+        // AMENDED Phase 89.6-45 (D62, research Q3 finding 1): a candidate is dropped only when
+        // another candidate's KEY strictly holds everything the candidate explains on this stop: its
+        // key PLUS every literal written beside it in the same cn() call or array whose tokens are
+        // all on the stop. On the key alone a row whose ring is one cn() argument lost to another
+        // file's longer literal: Input.tsx's one-token ring literal could never be a candidate
+        // (every input stop also holds the two-token key Button.tsx shares) and NextGameNightCard's
+        // button was credited to MemberChipStack.tsx. The literals beside a row only keep it from
+        // being dropped; they never break a tie, OVER judging maximal on the widened sets (built
+        // first, in 5cf6778): CI runs 46215293169 and 46215303198 then credited the Friends and
+        // group-home tabs to Tabs.tsx, which only Profile imports, because those tabs carry one of
+        // TabsTrigger's other literals. Identical keys stay ambiguous; a ledger disambiguation names
+        // the one stop that is a row's own.
         let ringCandidates = ringRows
           .filter((candidate) => candidate.key.every((token) => classes.has(token)))
           .map((candidate) => {
@@ -400,7 +406,7 @@ export function joinResults(list, rawSurfaces) {
             return { ...candidate, tokens };
           });
         ringCandidates = ringCandidates.filter(
-          (candidate) => !ringCandidates.some((other) => other !== candidate && other.tokens.size > candidate.tokens.size && [...candidate.tokens].every((token) => other.tokens.has(token))),
+          (candidate) => !ringCandidates.some((other) => other !== candidate && other.key.length > candidate.tokens.size && [...candidate.tokens].every((token) => other.key.includes(token))),
         );
         if (ringCandidates.length === 1) credited.push(ringCandidates[0].row.id);
         else if (ringCandidates.length > 1) ambiguous.push({ stop: name, kind: 'ring', ids: ringCandidates.map((candidate) => candidate.row.id), what: whatOf(stop) });
@@ -738,7 +744,9 @@ function selfTest() {
     extractRows(inputFiles, variants),
     surfaceOf([stop(1, { tag: 'input', classes: ['block', 'w-full', 'p-2', 'focus:outline-hidden', 'focus-visible:border-input', 'focus-visible:focus-ring'] })]),
   );
-  check('(xi) an Input-shaped stop credits the Input ring row', [...inputJoin.present], ['src/components/ui/Input.tsx|ring|focus-visible:focus-ring']);
+  // The Input row is now a candidate (so a ledger disambiguation can credit it); Btn.tsx's key does not
+  // hold Input's widened tokens, so neither drops the other.
+  check('(xi) an Input-shaped stop names the Input ring row among its candidates', [[...inputJoin.present], linesOf(inputJoin.lines, 'ambiguous:').map((line) => line.includes('src/components/ui/Input.tsx|ring|focus-visible:focus-ring'))], [[], [true]]);
   // (xii) NextGameNightCard-shaped: its ring literal is one cn() argument and the other holds
   // active:opacity-75; a MemberChipStack-shaped literal in another file holds active:opacity-75 plus
   // the ring. The card's stop is the card's.
@@ -750,13 +758,24 @@ function selfTest() {
     extractRows(cardFiles, variants),
     surfaceOf([stop(1, { classes: ['block', 'w-full', 'min-h-11', 'text-left', 'active:opacity-75', 'focus:outline-hidden', 'focus-visible:focus-ring'], text: 'Next game night' })]),
   );
-  check('(xii) a card-shaped stop credits the card ring row, not the chip stack', [...cardJoin.present], ['src/app/components/Card.tsx|ring|focus-visible:focus-ring focus:outline-hidden']);
+  check('(xii) a card-shaped stop is never credited to the chip stack; the card row is a candidate', [[...cardJoin.present], linesOf(cardJoin.lines, 'ambiguous:').map((line) => line.includes('src/app/components/Card.tsx|ring|'))], [[], [true]]);
   // The chip stack's own stop still credits the chip stack (the card's other literal is not on it).
   const chipJoin = joinResults(
     extractRows(cardFiles, variants),
     surfaceOf([stop(1, { tag: 'span', classes: ['inline-flex', 'min-h-11', 'rounded-full', 'active:opacity-75', 'focus:outline-hidden', 'focus-visible:focus-ring'] })]),
   );
   check('(xii) a chip-stack stop still credits the chip stack', [...chipJoin.present], ['src/app/components/Chips.tsx|ring|active:opacity-75 focus-visible:focus-ring focus:outline-hidden']);
+  // (xiv) a literal beside a ring literal never breaks a tie between identical keys. CI runs
+  // 46215293169 and 46215303198 credited the Friends and group-home tab buttons (R04, R07) to
+  // Tabs.tsx, which only the Profile page imports: those tabs come from a source the list does not
+  // hold as a static ring row, and they happen to carry one of TabsTrigger's other literals. Two
+  // identical keys stay ambiguous whatever else is on the stop.
+  const tieFiles = [
+    file('src/components/ui/TabsLike.tsx', "const T = () => <b className={cn('border-b-2 border-transparent', 'focus:outline-hidden focus-visible:focus-ring-inset')} />;"),
+    file('src/app/components/CardLike.tsx', "const C = () => <b className={cn('flex-1 px-3', 'focus:outline-hidden focus-visible:focus-ring-inset')} />;"),
+  ];
+  const tieJoin = joinResults(extractRows(tieFiles, variants), surfaceOf([stop(1, { classes: ['inline-flex', 'border-b-2', 'border-transparent', 'focus:outline-hidden', 'focus-visible:focus-ring-inset'], text: 'Friends' })]));
+  check('(xiv) identical keys stay ambiguous though one has a literal beside it on the stop', [[...tieJoin.present], linesOf(tieJoin.lines, 'ambiguous:').length], [[], 1]);
   // (i) two files with a static Cancel Button and one Cancel stop.
   const cancels = extractRows([file('src/app/c1.js', 'export const A = () => <Button>Cancel</Button>;'), file('src/app/c2.js', 'export const B = () => <Button>Cancel</Button>;')], variants);
   const cancelStops = surfaceOf([stop(1, { classes: ['btn', 'btn-primary'], text: 'Cancel' })]);
