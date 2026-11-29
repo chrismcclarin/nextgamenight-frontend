@@ -79,10 +79,11 @@ export default function Goodbye({
               </p>
             </section>
 
+            {/* DECISION Phase 89.6-46 (ring-goodbye-1): shared focus-ring utility, G1 rounded-sm and G2 side room paid back by a negative margin (px-1 -mx-1) OVER the browser's own outline plan 13 missed — measured not-house (outline auto 1px), all six census cells (R06, R06-deleted) (owner pick O-1 B, 2026-11-22; rule 10). The link stands alone in its section, so the census holds it to G2; the words stay where they were. box-decoration-clone gives every line of a wrapped link its own 4px and pays it back on that line, chosen OVER inline-block (which changes the box height at normal text): at 320 wide with 200% text the link wraps and its first line ended 2px from the ring. Changing this is a decision, not a cleanup. */}
             <section>
               <a
                 href="/"
-                className="text-content-accent underline hover:text-content-accent-hover"
+                className="text-content-accent underline hover:text-content-accent-hover rounded-sm px-1 -mx-1 box-decoration-clone focus:outline-hidden focus-visible:focus-ring"
               >
                 Return to Next Game Night
               </a>
@@ -111,10 +112,11 @@ export default function Goodbye({
               </p>
             </section>
 
+            {/* The same link as on the other arm: this file ("DECISION Phase 89.6-46 (ring-goodbye-1)"). */}
             <section>
               <a
                 href="/"
-                className="text-content-accent underline hover:text-content-accent-hover"
+                className="text-content-accent underline hover:text-content-accent-hover rounded-sm px-1 -mx-1 box-decoration-clone focus:outline-hidden focus-visible:focus-ring"
               >
                 Return to Next Game Night
               </a>

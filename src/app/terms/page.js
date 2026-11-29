@@ -50,11 +50,12 @@ export default function TermsOfService() {
           </p>
           <p className="mt-3">
             {"Next Game Night's use and transfer of information received from Google APIs adheres to the "}
+            {/* DECISION Phase 89.6-46 (ring-terms-1): shared focus-ring utility plus G1 rounded-sm OVER the browser's own outline plan 13 missed — measured not-house (outline auto 1px), all six census cells (R15, the Google policy link in its sentence) (owner pick O-1 B, 2026-11-22; rule 10). A link inside a sentence takes no side room (the census holds G2 only on a standalone text control), and nothing paints at rest. Changing this is a decision, not a cleanup. */}
             <a
               href="https://developers.google.com/terms/api-services-user-data-policy"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-content-accent underline hover:text-content-accent-hover"
+              className="text-content-accent underline hover:text-content-accent-hover rounded-sm focus:outline-hidden focus-visible:focus-ring"
             >
               Google API Services User Data Policy
             </a>

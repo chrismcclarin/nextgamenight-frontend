@@ -100,13 +100,8 @@
     "src/app/components/QRCodeModal.js|ring|block break-all focus-visible:focus-ring focus:outline-hidden mb-3 text-content-link text-sm underline": "89.6-46: G1 radius at src/app/components/QRCodeModal.js; 89.6-46: G2 side room at src/app/components/QRCodeModal.js",
     "src/app/gameDetail/page.js|ring|focus-visible:focus-ring focus:outline-hidden hover:underline inline-flex items-center md:min-h-0 min-h-11 text-content-link": "89.6-46: G1 radius at src/app/gameDetail/page.js; 89.6-46: G2 side room at src/app/gameDetail/page.js",
     "D34-blocked|a max-w-full wrap-break-word text-content-link hover:underline": "89.6-46: house ring at src/app/components/DangerZoneDeleteAccount.tsx",
-    "R02|a text-content-accent underline hover:text-content-accent-hover": "89.6-46: house ring at src/app/about/page.js",
-    "R06-deleted|a text-content-accent underline hover:text-content-accent-hover": "89.6-46: house ring at src/app/goodbye/page.tsx",
-    "R06|a text-content-accent underline hover:text-content-accent-hover": "89.6-46: house ring at src/app/goodbye/page.tsx",
     "R08-empty|a text-content-link hover:text-content-link-hover transition-colors focus:outline-hidden": "89.6-46: G1 radius at src/app/groupPlanning/page.js; 89.6-46: G2 side room at src/app/groupPlanning/page.js",
     "R08|a text-content-link hover:text-content-link-hover transition-colors focus:outline-hidden": "89.6-46: G1 radius at src/app/groupPlanning/page.js; 89.6-46: G2 side room at src/app/groupPlanning/page.js",
-    "R12|a text-content-accent underline hover:text-content-accent-hover": "89.6-46: house ring at src/app/privacy/page.js",
-    "R15|a text-content-accent underline hover:text-content-accent-hover": "89.6-46: house ring at src/app/terms/page.js",
     "R16-availability|button px-3 py-1.5 min-h-11 md:min-h-0": "89.6-46: house ring at src/app/userProfile/page.js",
     "R16-bgg|button btn shadow-theme-sm enabled-hover:shadow-theme-md focus:outline-hidden": "89.6-46: BP-5 scroll padding at src/app/userProfile/page.js",
     "S35-breadcrumb|a text-content-link hover:text-content-link-hover transition-colors focus:outline-hidden": "89.6-46: G1 radius at src/app/userProfile/page.js; 89.6-46: G2 side room at src/app/userProfile/page.js",
@@ -146,6 +141,9 @@
     "src/app/components/FeedbackButton.js|ring|active:opacity-75 flex focus-visible:focus-ring-inset focus-visible:rounded-sm focus:outline-hidden gap-3 hover:bg-surface-header-hover items-center px-4 py-3 text-left text-sm text-white transition-colors w-full": "O01#7@320x568-dark-200",
     "src/app/components/NotificationBell.js|ring|active:opacity-75 flex focus-visible:focus-ring-inset focus-visible:rounded-sm focus:outline-hidden gap-3 hover:bg-surface-header-hover items-center px-4 py-3 text-left text-sm text-white transition-colors w-full": "O01#5@320x568-dark-200",
     "src/app/components/ThemeToggle.js|ring|active:opacity-75 flex focus-visible:focus-ring-inset focus-visible:rounded-sm focus:outline-hidden gap-3 hover:bg-surface-header-hover items-center px-4 py-3 text-left text-sm text-white transition-colors w-full": "O01#6@320x568-dark-200",
+    "src/app/about/page.js|ring|focus-visible:focus-ring focus:outline-hidden hover:text-content-accent-hover rounded-sm text-content-accent underline": "R02#1@320x568-dark-200",
+    "src/app/privacy/page.js|ring|focus-visible:focus-ring focus:outline-hidden hover:text-content-accent-hover rounded-sm text-content-accent underline": "R12#1@320x568-dark-200",
+    "src/app/terms/page.js|ring|focus-visible:focus-ring focus:outline-hidden hover:text-content-accent-hover rounded-sm text-content-accent underline": "R15#1@320x568-dark-200",
     "src/app/groupPlanning/page.js|ring|focus-visible:focus-ring focus:outline-hidden hover:text-content-link-hover text-content-link transition-colors": "R08#1@320x568-dark-200",
     "src/app/userProfile/page.js|ring|focus-visible:focus-ring focus:outline-hidden hover:text-content-link-hover text-content-link transition-colors": "S35-breadcrumb#1@320x568-dark-200"
   }
