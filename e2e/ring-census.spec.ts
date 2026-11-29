@@ -37,10 +37,12 @@ import { ALL_ROWS, FULL_CELLS, applySweepCell, sweepWriteGuard, type SurfaceRow,
 import { BROWSE_GAMES, isSuggestionsRead } from './support/largeTextSurfaces/browse';
 import { groupPage } from './support/largeTextSurfaces/dialogs';
 import { INVITE_LINK } from './support/largeTextSurfaces/friends';
+import { groupId } from './support/largeTextSurfaces/group';
 import { LINK_TOKEN } from './support/largeTextSurfaces/links';
 import { openMembers, withLongMember } from './support/largeTextSurfaces/members';
 import { reachRecurring } from './support/largeTextSurfaces/profileA';
 import { QR_FIXTURE_URL } from './support/largeTextSurfaces/qr';
+import { routeMemberRoster } from './support/memberRoster';
 import { measureRow, type CensusContext, type CensusRecord } from './support/ringGeometry';
 import { scrubbedFetch } from './support/scrubbedFetch';
 
@@ -241,6 +243,11 @@ const PENDING_MEMBER = { id: '89649000-0000-4000-8000-0000000000e1', user_id: 'a
 const CENSUS_PLAYER_COUNT = '9';
 // S19's per-page order flag: the suggestions read answered with games until Browse more is pressed.
 const browseOrder = new WeakMap<Page, { empty: boolean }>();
+// S12's roster route, once per page (a page's routes outlive its navigations).
+const pendingViewer = new WeakSet<Page>();
+// Friends: the person a search finds (S23) and one received request (S24); placeholder names, no address.
+const CENSUS_STRANGER = { id: '89649000-0000-4000-8000-0000000000f3', username: 'Census Stranger' };
+const CENSUS_REQUEST = { id: 'e2e-census-request-1', Requester: { id: '89649000-0000-4000-8000-0000000000f4', username: 'Census Requester' } };
 /**
  * Refuse the clipboard write on the current document, as the QR row's copy check does
  * (e2e/support/largeTextSurfaces/qr.ts ("const refuse = () => Promise.reject(new Error('e2e: the clipboard write is refused'));")):
@@ -765,6 +772,121 @@ const CENSUS_STATES: readonly CensusState[] = [
       const reset = dialog.getByRole('button', { name: 'Reset filters', exact: true });
       await reset.waitFor({ state: 'visible', timeout: 15_000 });
       const root = reset.locator('xpath=..');
+      await settleAnimations(root);
+      return { root };
+    },
+  },
+
+  // ---- Plan 89.6-49 commit B: the group page and Friends ----
+  // Row 21: the group page seen by a pending member. The roster read is answered with the viewer's
+  // own row (the owner's) made pending, registered before the group page opens as R07-games opens
+  // it (the page takes the viewer's role from the roster). Dismiss banner is never pressed:
+  // src/app/groupHomePage/page.js ("{userRole === 'pending' && <PendingMemberBanner")
+  {
+    id: 'S12-viewer-pending',
+    surface: 'R07-games',
+    reach: async (page) => {
+      if (!pendingViewer.has(page)) {
+        pendingViewer.add(page);
+        await routeMemberRoster(page, groupId(), (rows) =>
+          rows.map((row) => {
+            const member = row as { UserGroup?: { role?: string } };
+            return member.UserGroup?.role === 'owner' ? { ...member, UserGroup: { ...member.UserGroup, role: 'pending' } } : row;
+          }),
+        );
+      }
+      await reachOf('R07-games')(page);
+      const dismiss = page.getByRole('button', { name: 'Dismiss banner', exact: true });
+      await dismiss.waitFor({ state: 'visible', timeout: 15_000 });
+      const root = dismiss.locator('xpath=ancestor::div[contains(@class, "rounded-card")][1]');
+      await settleAnimations(root);
+      return { root };
+    },
+  },
+  // Row 15: Play history filtered by a winner with no wins (members are offered with a count of 0),
+  // so its no-match box shows: src/app/components/GroupGamesList.js ("{(filterWinner || filterPicker) && filteredGames.length === 0 && (")
+  // Filtering is in the page; Clear filters is never pressed.
+  {
+    id: 'S13-history-no-match',
+    surface: 'R07-history',
+    reach: async (page) => {
+      const { root: section } = await reachOf('R07-history')(page);
+      await section.getByRole('button', { name: /^Filter/ }).click();
+      const winner = section.locator('#group-games-filter-winner');
+      await winner.waitFor({ state: 'visible', timeout: 10_000 });
+      const first = await winner.evaluate((el) => Array.from((el as HTMLSelectElement).options).find((option) => option.value !== '')?.value ?? '');
+      if (first === '') throw new Error('S13: the winner filter offers no member');
+      await winner.selectOption(first);
+      const root = section.locator('div').filter({ has: page.getByText('No games match these filters', { exact: true }) }).last();
+      await root.waitFor({ state: 'visible', timeout: 10_000 });
+      await settleAnimations(root);
+      return { root };
+    },
+  },
+  // Row 16: the Library tab searched for a word no game holds, so its no-results box shows:
+  // src/app/components/GroupLibrary.js ("{filteredGames.length === 0 && hasActiveFilters && (")
+  {
+    id: 'S14-library-no-match',
+    surface: 'R07-library',
+    reach: async (page) => {
+      const { root: main } = await reachOf('R07-library')(page);
+      await main.getByRole('textbox', { name: 'Search games', exact: true }).fill('zzcensusnomatch');
+      const root = main.locator('div').filter({ has: page.getByText('No games found', { exact: true }) }).last();
+      await root.waitFor({ state: 'visible', timeout: 10_000 });
+      await settleAnimations(root);
+      return { root };
+    },
+  },
+  // Row 70: Play history's banner after a retry that failed too (R07-history-error's route answers
+  // every games read 500), so Report this shows: src/components/ui/FetchErrorBanner.tsx ("{state.retryFailed && openReport ? (")
+  // Try again is pressed once (a GET); Report this is never pressed.
+  {
+    id: 'S34-history-retry-failed',
+    surface: 'R07-history-error',
+    reach: async (page) => {
+      const { root: section } = await reachOf('R07-history-error')(page);
+      await section.getByRole('button', { name: 'Try again', exact: true }).first().click();
+      const report = section.getByText('Report this', { exact: true });
+      await report.first().waitFor({ state: 'visible', timeout: 15_000 });
+      const root = section
+        .locator('div')
+        .filter({ has: page.getByRole('button', { name: 'Try again', exact: true }) })
+        .filter({ has: page.getByText('Report this', { exact: true }) })
+        .last();
+      await settleAnimations(root);
+      return { root };
+    },
+  },
+  // Rows 31 and 32: Friends, a placeholder address typed and Search pressed (a GET), the search
+  // answered with one stranger (a placeholder name, no address), so Send Request shows. Send
+  // Request is never pressed. The root is the Add Friend card.
+  {
+    id: 'S23-friends-search',
+    surface: 'R04',
+    answers: (url) => (url.pathname.endsWith('/friendships/search') ? CENSUS_STRANGER : undefined),
+    reach: async (page) => {
+      await reachOf('R04')(page);
+      const root = page.locator('.card').filter({ has: page.getByRole('heading', { level: 2, name: 'Add Friend', exact: true }) });
+      await root.getByRole('textbox', { name: "Friend's email address", exact: true }).fill('census-stranger@example.test');
+      await root.getByRole('button', { name: 'Search', exact: true }).click();
+      await root.getByRole('button', { name: 'Send Request', exact: true }).waitFor({ state: 'visible', timeout: 15_000 });
+      await settleAnimations(root);
+      return { root };
+    },
+  },
+  // Rows 33 and 34: Friends, the Requests tab with one received request staged (a placeholder
+  // name); Accept and Decline are never pressed. The root is the box holding the request rows.
+  {
+    id: 'S24-friends-requests',
+    surface: 'R04',
+    answers: (url) =>
+      url.pathname.endsWith('/friendships') && url.searchParams.get('status') === 'pending' && url.searchParams.get('direction') === 'received' ? [CENSUS_REQUEST] : undefined,
+    reach: async (page) => {
+      await reachOf('R04')(page);
+      await page.getByRole('main').getByRole('button', { name: /^Requests/ }).click();
+      const row = page.locator(`[data-request-row="${CENSUS_REQUEST.id}"]`);
+      await row.waitFor({ state: 'visible', timeout: 15_000 });
+      const root = row.locator('xpath=..');
       await settleAnimations(root);
       return { root };
     },

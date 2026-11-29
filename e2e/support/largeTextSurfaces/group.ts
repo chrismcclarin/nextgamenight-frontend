@@ -22,7 +22,7 @@ import { emptySettingsAnswers } from './planning';
 
 // The seeded group minted by the backend's scripts/e2e-fixtures.js in CI, which the CI login
 // owns. No fallback id, as in e2e/support/largeTextSurfaces/members.ts ("No fallback id").
-const groupId = (): string => {
+export const groupId = (): string => {
   const id = process.env.E2E_GROUP_ID ?? '';
   if (id === '') throw new Error('E2E_GROUP_ID must be set: the CI step that runs scripts/e2e-fixtures.js exports it, and the group rows open that group');
   return id;
