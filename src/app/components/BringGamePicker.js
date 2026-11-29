@@ -456,7 +456,13 @@ export default function BringGamePicker({ isOpen, onClose, eventId, self, onSave
                     aria-labelledby={`bring-game-name-${gameId}`}
                     aria-describedby={othersCount > 0 ? `bring-game-others-${gameId}` : undefined}
                     onClick={() => toggleGame(gameId)}
-                    className={`w-full flex flex-wrap items-center gap-x-3 gap-y-1 p-2 rounded-lg text-left transition-colors ${
+                    /* DECISION Phase 89.6-46 (ring-bring-1): G4, the shared inset ring (focus-ring-inset), OVER the hand ring
+                       plan 13 missed (the browser's own outline, auto 1px, measured not-house on D28 in every census cell) and
+                       OVER the outset ring its container cuts: with the outset ring the first row's ring lost its top 4px to
+                       the list's scroll box (div.min-h-0.flex-1.overflow-y-auto, the local census, every cell), and top padding
+                       on that box would move the list 4px at normal text (owner pick O-1 B, 2026-11-22; rule 10). Its 8px
+                       corner meets G1. Changing this is a decision, not a cleanup. */
+                    className={`w-full flex flex-wrap items-center gap-x-3 gap-y-1 p-2 rounded-lg text-left transition-colors focus:outline-hidden focus-visible:focus-ring-inset ${
                       isSelected ? 'bg-surface-muted border border-accent' : 'hover:bg-surface-hover border border-transparent'
                     }`}
                   >
@@ -612,10 +618,14 @@ export default function BringGamePicker({ isOpen, onClose, eventId, self, onSave
 
       {/* Footer */}
       <Modal.Footer className="justify-between">
+        {/* DECISION Phase 89.6-46 (ring-bring-2): shared focus-ring utility with G1 rounded-sm OVER the hand ring plan 13
+            missed (the browser's own outline, auto 1px) — measured not-house on D28, D28-empty and D28-load-failed in every
+            census cell (owner pick O-1 B, 2026-11-22; rule 10). Its side room (px-1 -mx-1) was already there. Changing this
+            is a decision, not a cleanup. */}
         <button
           type="button"
           onClick={handleClose}
-          className="text-sm text-content-muted hover:text-content-secondary transition-colors px-1 -mx-1"
+          className="text-sm text-content-muted hover:text-content-secondary transition-colors px-1 -mx-1 rounded-sm focus:outline-hidden focus-visible:focus-ring"
         >
           Skip for now
         </button>
