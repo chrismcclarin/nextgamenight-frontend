@@ -93,7 +93,15 @@ export const MODAL_SHELL_CLASS = 'flex max-h-[90dvh] w-[calc(100%-1.5rem)] flex-
 export const MODAL_HEADER_CLASS = 'flex flex-wrap-reverse items-center justify-between gap-2 border-b border-border px-edge-card py-2 md:px-edge-wide md:py-3';
 export const MODAL_TITLE_CLASS = 'grow basis-[min-content] max-w-full wrap-break-word text-content-primary';
 export const MODAL_CLOSE_CLASS = 'ml-auto inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-btn text-content-muted transition-colors hover:text-content-primary focus:outline-hidden focus-visible:focus-ring';
-export const MODAL_BODY_CLASS = 'relative flex-1 overflow-y-auto p-edge-card md:p-edge-wide @max-[12rem]/dialog:overflow-visible @max-[12rem]/dialog:flex-none scroll-p-2';
+/* DECISION Phase 89.6-46 (ring-modal-1): shared focus-ring utility, inset, with its 4px corner only
+   while focused (focus:outline-hidden focus-visible:focus-ring-inset focus-visible:rounded-sm) OVER
+   the hand ring plan 13 missed: a Body whose words overflow it and hold no control is a keyboard
+   tab stop in Chromium (a focusable scroller), and it drew the browser's own outline — measured
+   not-house on the Leave group confirmation (D17) at 375 x 667 / 100% light and dark and 768 x 1024
+   / 200% (owner pick O-1 B, 2026-11-22; rule 10). Inset because the shell clips both axes; the
+   corner rounds only while focused, so the scrolled words are never clipped at rest. Changing this
+   is a decision, not a cleanup. */
+export const MODAL_BODY_CLASS = 'relative flex-1 overflow-y-auto p-edge-card md:p-edge-wide @max-[12rem]/dialog:overflow-visible @max-[12rem]/dialog:flex-none scroll-p-2 focus:outline-hidden focus-visible:focus-ring-inset focus-visible:rounded-sm';
 export const MODAL_FOOTER_CLASS = 'flex flex-wrap justify-end gap-3 border-t border-border px-edge-card py-4 md:px-edge-wide @max-[12rem]/dialog:flex-col @max-[12rem]/dialog:items-stretch';
 
 /**

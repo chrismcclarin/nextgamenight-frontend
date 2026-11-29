@@ -17,7 +17,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
-import { expectFocusRing } from '../../test-utils/focusRingAssert';
+import { expectFocusRing, expectFocusRingInset } from '../../test-utils/focusRingAssert';
 import { withoutComments } from '../../test-utils/sourceScan';
 import { pressInStackedDialog } from '../../test-utils/stackedDialogPress';
 import { Combobox, type ComboboxItem } from '../../components/ui/Combobox';
@@ -1518,5 +1518,19 @@ describe('88.9-52 (R4 L3): Modal.Body holds the absolute boxes a consumer puts i
     const { dialog, body } = renderWithBody();
     expect(tokens(dialog)).toContain('scroll-p-2');
     expect(tokens(body)).toContain('scroll-p-2');
+  });
+});
+
+// 89.6-46 (ring-modal-1): a Body whose words overflow it and hold no control is a keyboard tab stop
+// in Chromium, and the census read the browser's own outline on it (not-house, the Leave group
+// confirmation D17 at 375 x 667 / 100% and 768 x 1024 / 200%). The Body now draws the house ring,
+// inset (the shell clips both axes), with its corner rounding only while focused.
+describe('89.6-46 — the Modal Body draws the house ring when it takes keyboard focus', () => {
+  it('the Body carries the inset house ring and a focus-only 4px corner (89.6-46 ring pin)', () => {
+    const tokens = MODAL_BODY_CLASS.split(/\s+/).filter(Boolean);
+    expectFocusRingInset(tokens, 'the Modal Body');
+    expect(tokens, 'the outline is hidden on a pointer focus').toContain('focus:outline-hidden');
+    expect(tokens, 'the corner rounds while the Body holds keyboard focus').toContain('focus-visible:rounded-sm');
+    expect(tokens, 'the resting Body is not rounded (it would clip scrolled words)').not.toContain('rounded-sm');
   });
 });
