@@ -2888,9 +2888,15 @@ function Profile(){
                                     so nothing a user sees changes today; the class states the treatment at the line and keeps
                                     it if this column is ever sized by its content (the base rule does not lower a word's
                                     minimum width, this class does). A short name is unchanged. Removing it is a decision, not
-                                    a cleanup. */}
+                                    a cleanup.
+                                    AMENDED Phase 89.6-46 (D59 item a, orchestrator 2026-11-28): no break class here, chosen OVER
+                                    bb-breakable. That class is for emails, links and codes, never names (src/app/globals.css
+                                    ("never names")), and this line measured identical with and without it (the staged
+                                    71-character name above). The base rule wraps the line; the sweep's R16-rest guard read (a
+                                    staged long name on this line, never the session's own) holds it. The address line above
+                                    keeps bb-breakable. Adding a break class here is a decision, not a cleanup. */}
                                 {userData?.username && userData.username !== user.name && (
-                                    <p className="text-sm text-content-muted mt-1 bb-breakable">
+                                    <p className="text-sm text-content-muted mt-1">
                                         Display name: {userData.username} (from Google: {user.name})
                                     </p>
                                 )}

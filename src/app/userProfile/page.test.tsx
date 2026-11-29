@@ -7792,15 +7792,19 @@ describe('Phase 89.6-27 — Profile part 2 at large text', () => {
   // treatment. For a password login the session's name is the account's address, one unbreakable
   // word; without the class it ran past the card at large text. The rendered half (a staged long
   // name, never the session's own) is the sweep's R16-rest row.
+  // AMENDED Phase 89.6-46 (D59 item a): D58 is taken back. Plan 47 measured the line wrapping by the
+  // base rule with and without the class (327 of 327px at 375 / 200%), and the class is for emails,
+  // links and codes, never names (src/app/globals.css ("never names")). The pin now holds the line
+  // OFF bb-breakable; the sweep's R16-rest guard read (a staged long name) still holds its width.
   // DECISION Phase 89.6-47 (D58, display-name-breaks) above the line.
-  it('89.6-47 D58: the header display-name line carries bb-breakable and no clip utility', async () => {
+  it('89.6-46 D59: the header display-name line does not carry bb-breakable (never names) and no clip utility', async () => {
     renderProfile({ username: 'Chosen name' });
     await screen.findByRole('heading', { level: 1, name: 'Chosen name' });
     const line = screen.getByText('Display name: Chosen name (from Google: Self)');
     expect(line.tagName).toBe('P');
-    expect(classesOf(line)).toContain('bb-breakable');
+    expect(classesOf(line)).not.toContain('bb-breakable');
     for (const clip of ['truncate', 'text-ellipsis', 'whitespace-nowrap', 'overflow-hidden', 'line-clamp-1']) expect(classesOf(line)).not.toContain(clip);
-    // Its resting classes stand: the break class is added, nothing is replaced.
+    // Its resting classes stand.
     for (const token of ['text-sm', 'text-content-muted', 'mt-1']) expect(classesOf(line)).toContain(token);
   });
 
