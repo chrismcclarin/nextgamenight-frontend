@@ -1,8 +1,9 @@
 // The whole-tree ring census, the walk (Phase 89.6-45, SPEC R8, AC-8).
 //
 // WHAT IT MEASURES. Every surface row of the large-text sweep (ALL_ROWS: e2e/support/largeTextSurfaces/index.ts ("export const ALL_ROWS"))
-// is reached once per theme and walked by the Tab key in each census cell. Every focus stop inside
-// the row's root (the dialog box for a dialog row) is measured against the one ring rule by
+// is reached once per theme and walked in each census cell: the scope's tabbable elements are
+// listed in the page and each is given the keyboard focus in turn (see the census-walk marker).
+// Every focus stop inside the row's root (the dialog box for a dialog row) is measured against the one ring rule by
 // measureRow (e2e/support/ringGeometry.ts ("export async function measureRow(")), with assert off:
 // the record carries the failures, and scripts/ring-census.mjs joins the records to the tree's row
 // list and prints what is red, missing or left over. One red stop therefore never hides the rest
@@ -10,8 +11,8 @@
 //
 // READ-ONLY. Every test registers the sweep's write guard before it navigates
 // (e2e/support/inFlight.ts ("export async function holdWrites(page: Page") holds every non-GET on
-// every URL, the BFF included), moves focus with the Tab key only, never presses Enter or Space,
-// and ends with expectNoApiWrites.
+// every URL, the BFF included), moves focus only (a Shift press, then focus on the element; no
+// Tab, Enter, Space or arrow key), and ends with expectNoApiWrites.
 //
 // CI ONLY, on the ring-census dispatch input, in its own step (the signed-in rows need the stored
 // sign-in). Results: one JSON file per row under test-results/ring-census/results (or
@@ -23,6 +24,7 @@
 // every string again before it prints.
 //
 // DECISION Phase 89.6-45 (census-walk): one test per surface row Tabs through every census cell on one reached page and measures with the geometry spec's measureRow OVER a census spec with its own reader — two readers of one rule drift; Tab only, never Enter or Space, so the walk presses nothing. Changing this is a decision, not a cleanup.
+// AMENDED Phase 89.6-45 (D62, method M-B): the walk enumerates the scope's tabbable elements and focuses each (pointer parked, then for each: blur if it holds focus, Shift, focus, follow where focus lands) OVER the Tab walk. The Tab walk misread five surfaces in CI run 46203088862: a Radix roving root first in the scope hands focus to its active tab, so the start check failed (R16-availability 0 of 17 stops, R16-specific 0 of 9); a time input keeps focus across its inner fields, so the next Tab read as a stop already seen (D25 3 of 14, D25-members 3 of 15, D26 3 of 15); a Tab press closed three panels (O03 to O05 ended closed); and the pointer the reach left over a Button restarted its 250 ms box-shadow transition mid-read (D07-leave Confirm Leave misread its band 6 in 20 local walks). Enumerate-and-focus matched the DOM's true count on 11 of 11 surfaces and gave identical red lists in 66 of 66 cells (planning:.planning/phases/89.6-large-text-200-method-test-ci-coverage-audit-inserted-2026-1/execute/89.6-45-census/RESEARCH-FINDINGS.md ("## Q4. The method")). What it cannot see: Tab ORDER defects, non-current items of a roving group, tabindex -1 focus targets. Shift is the one key pressed: it sets keyboard modality so :focus-visible matches, and acts on nothing.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -37,7 +39,6 @@ test.use({ screenshot: 'off', trace: 'off', video: 'off' });
 test.describe.configure({ mode: 'parallel' });
 
 const RESULTS_DIR = process.env.RING_CENSUS_RESULTS ?? join('test-results', 'ring-census', 'results');
-const TAB_CAP = 150;
 
 // The census cells, phone first: 320 x 568 at 200% text in dark then light, 375 x 667 at normal
 // text in dark then light, 768 x 1024 at 200% in dark, then the lighter page-zoom cell (SPEC A8).
@@ -110,15 +111,20 @@ interface StopRecord extends Omit<StopRead, 'state' | 'checkbox'> {
 
 interface CellWalk {
   cell: string;
-  /** How the walk ended: back at a stop it had seen, out of the document, out of the scope, the scope closed, no control to start at, or the Tab cap. */
-  walk: 'returned' | 'body' | 'left-scope' | 'closed' | 'no-stops' | 'walk-cap';
-  tabs: number;
+  /** How the walk ended: every listed element was focused (enumerated), or the scope left the page while it was walked (closed). */
+  walk: 'enumerated' | 'closed';
+  /** How many tabbable elements the scope listed when the cell began (a roving root counts here and hands its focus on). */
+  listed: number;
+  /** Elements that rendered after the first listing and were measured after the pass. */
+  late: number;
+  /** Listed elements that gave no stop of their own, and why: focus went to a stop already measured (a roving root), out of the scope, nowhere, or the element left the page. */
+  skipped: string[];
   stops: StopRecord[];
 }
 
 /**
  * Read the element that holds focus, in the page, and tag it so it can be found again: seen (this
- * walk has been here) and, inside the scope, stop (the element whose ring is measured: the focused
+ * walk has measured it) and, inside the scope, stop (the element whose ring is measured: the focused
  * element, or for the peer form the sibling that paints the ring). Both attributes are set on the
  * live DOM by this test only; no product code carries them.
  */
@@ -203,96 +209,189 @@ async function readFocus(scope: Locator, walk: string, n: number): Promise<StopR
   );
 }
 
-/** Tab through one cell and measure every stop inside the scope. */
+/**
+ * Park the mouse pointer where it rests over no control. The reach's last click leaves the pointer
+ * where it pressed, and a stop that lands under it changes its hover look while it is measured
+ * (a Button's hover shadow restarts its 250 ms box-shadow transition mid-read). The corners and edge
+ * midpoints of the window are tried in turn; the first one over no control is used.
+ */
+async function parkPointer(page: Page): Promise<void> {
+  const spot = await page.evaluate(() => {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const control = 'a[href], button, input, select, textarea, summary, label, [tabindex]:not([tabindex="-1"]), [role="button"], [role="link"], [role="tab"], [contenteditable="true"]';
+    const spots: Array<[number, number]> = [
+      [0, 0],
+      [w - 1, 0],
+      [0, h - 1],
+      [w - 1, h - 1],
+      [Math.floor(w / 2), h - 1],
+      [0, Math.floor(h / 2)],
+      [w - 1, Math.floor(h / 2)],
+    ];
+    for (const [x, y] of spots) {
+      const el = document.elementFromPoint(x, y);
+      if (!el || el.closest(control) === null) return { x, y };
+    }
+    return { x: 0, y: 0 };
+  });
+  await page.mouse.move(spot.x, spot.y);
+}
+
+/**
+ * The scope's tabbable elements in document order, each tagged with a key the walk finds it by
+ * (data-ring-census-k, set on the live DOM by this test only): every element whose tabIndex is 0
+ * or more, plus a scroll box with nothing focusable inside (Chromium makes it a Tab stop); not
+ * disabled, not a hidden input, not inert, and drawn (checkVisibility). A Radix roving root is
+ * listed too: focusing it hands the focus to its active item, which the walk follows.
+ */
+async function listTabbable(scope: Locator): Promise<string[]> {
+  return scope.evaluate((scopeEl) => {
+    const store = window as unknown as { ringCensusK?: number };
+    const keyOf = (el: Element): string => {
+      let k = el.getAttribute('data-ring-census-k');
+      if (!k) {
+        store.ringCensusK = (store.ringCensusK ?? 0) + 1;
+        k = String(store.ringCensusK);
+        el.setAttribute('data-ring-census-k', k);
+      }
+      return k;
+    };
+    const usable = (el: HTMLElement): boolean =>
+      !el.matches(':disabled') && !(el instanceof HTMLInputElement && el.type === 'hidden') && el.closest('[inert]') === null && el.checkVisibility({ visibilityProperty: true });
+    const keys: string[] = [];
+    for (const el of [scopeEl, ...Array.from(scopeEl.querySelectorAll('*'))]) {
+      if (!(el instanceof HTMLElement) && !(el instanceof SVGElement)) continue;
+      const box = el as HTMLElement;
+      if (box.tabIndex >= 0) {
+        if (usable(box)) keys.push(keyOf(el));
+        continue;
+      }
+      const cs = getComputedStyle(el);
+      const scrolls =
+        (['auto', 'scroll'].includes(cs.overflowY) && box.scrollHeight > box.clientHeight + 1) || (['auto', 'scroll'].includes(cs.overflowX) && box.scrollWidth > box.clientWidth + 1);
+      if (!scrolls || !usable(box)) continue;
+      const focusableInside = Array.from(el.querySelectorAll<HTMLElement>('*')).some((inner) => inner.tabIndex >= 0 && usable(inner));
+      if (!focusableInside) keys.push(keyOf(el));
+    }
+    return keys;
+  });
+}
+
+/** List until two lists 250 ms apart agree (at most about 3 s): a surface still loading lists fewer controls. */
+async function quietList(page: Page, scope: Locator): Promise<string[]> {
+  let keys = await listTabbable(scope);
+  for (let tries = 0; tries < 12; tries += 1) {
+    await page.waitForTimeout(250);
+    const again = await listTabbable(scope);
+    const same = again.length === keys.length && again.every((k, i) => k === keys[i]);
+    keys = again;
+    if (same) break;
+  }
+  return keys;
+}
+
+/** Give every tabbable element of the scope the keyboard focus in turn and measure each stop. */
 async function walkCell(page: Page, testInfo: TestInfo, row: SurfaceRow, reached: { root: Locator; dialog?: Locator }, cell: SweepCell): Promise<CellWalk> {
   const scope = reached.dialog ?? reached.root;
   const walk = cell.id;
   const census: CensusRecord[] = [];
   const ctx: CensusContext = { page, testInfo, theme: cell.theme, cell: { width: cell.width, height: cell.height, mode: cell.mode }, census };
   const stops: StopRecord[] = [];
-  let ended: CellWalk['walk'] = 'walk-cap';
-  let tabs = 0;
+  const skipped: string[] = [];
+  let closed = false;
 
-  // Where the walk begins: at the first control of the scope that Tab can reach, found in the page
-  // and given the focus there (measureRow focuses each control the same way). Starting inside the
-  // scope keeps a menu or popover open (a blur would close it), does not fight a dialog's focus
-  // trap, and makes the stop numbers the same in every cell; a blur alone would leave the next Tab
-  // starting where the last cell's walk ended. A scope with no such control has no stops.
-  const begun = await scope
-    .evaluate((scopeEl) => {
-      const selector = 'a[href], button, input, select, textarea, summary, [tabindex], [contenteditable="true"]';
-      const candidates = [...(scopeEl.matches(selector) ? [scopeEl as HTMLElement] : []), ...Array.from(scopeEl.querySelectorAll<HTMLElement>(selector))];
-      const first = candidates.find(
-        (el) =>
-          el.tabIndex >= 0 &&
-          !(el as HTMLButtonElement).disabled &&
-          !(el instanceof HTMLInputElement && el.type === 'hidden') &&
-          el.closest('[inert]') === null &&
-          el.checkVisibility({ visibilityProperty: true }),
-      );
-      if (!first) return false;
-      first.focus();
-      return document.activeElement === first;
-    })
-    .catch(() => false);
-  if (!begun) return { cell: cell.id, walk: 'no-stops', tabs: 0, stops };
-  for (let first = true; tabs < TAB_CAP; first = false) {
-    if (!first) {
-      await page.keyboard.press('Tab');
-      tabs += 1;
-    }
-    let read: StopRead;
-    try {
-      read = await readFocus(scope, walk, stops.length + 1);
-    } catch {
-      // The scope left the page (a menu or popover closes when the focus leaves it).
-      ended = 'closed';
-      break;
-    }
-    if (read.state === 'body') {
-      // Focus left the document (or nothing takes focus): the walk is over once it has begun.
-      ended = 'body';
-      break;
-    }
-    if (read.state === 'returned') {
-      ended = 'returned';
-      break;
-    }
-    if (read.state === 'outside') {
-      // Tab follows the document order, so the stops of one scope are consecutive: once the walk
-      // steps out, nothing of the scope is left (and a page may hold hundreds of stops after it:
-      // the Create Event week grid at 320 wide and 200% text).
-      ended = 'left-scope';
-      break;
-    }
-    const n = stops.length + 1;
-    const { state: _state, checkbox, textControl, ...fields } = read;
-    void _state;
-    const kind: StopRecord['kind'] = checkbox ? 'checkbox' : 'house';
-    const control = page.locator(`[data-ring-census-stop="${walk}-${n}"]`);
-    const stop: StopRecord = { n, ...fields, kind, textControl: textControl === true, failures: [] };
-    try {
-      // noInk: an empty input or a transparent hit zone draws nothing; its box stands in for its ink.
-      const record = await measureRow(ctx, { id: `${row.id}#${n}`, kind, noInk: true, textControl: textControl === true }, control, '', { assert: false });
-      stop.failures = record.failures.map((failure) => ({ rule: failure.rule, message: maskText(failure.message).slice(0, 600) }));
-      stop.radius = record.radius;
-      stop.ringRadius = record.ringRadius;
-      stop.ratio = record.ratio;
-      stop.bandRatio = record.bandRatio;
-      stop.inkToRing = record.inkToRing;
-      stop.clippedBy = record.clippedBy ? { by: maskText(record.clippedBy.by), over: record.clippedBy.over } : record.clippedBy;
-      if (record.notHouse) stop.notHouse = maskText(record.notHouse).slice(0, 600);
-      if (record.outlineStyle) stop.outlineStyle = record.outlineStyle;
-      if (record.boxShadow) stop.boxShadow = record.boxShadow;
-    } catch (error) {
-      // The stop could not be read (it left the page while it was measured): kept as a failure, never dropped.
-      const message = maskText(`could not be read: ${firstLine(error)}`).slice(0, 600);
-      stop.failures = [{ rule: 'not-house', message }];
-      stop.notHouse = message;
-    }
-    stops.push(stop);
+  await parkPointer(page);
+  let listed: string[];
+  try {
+    listed = await quietList(page, scope);
+  } catch {
+    return { cell: cell.id, walk: 'closed', listed: 0, late: 0, skipped, stops };
   }
-  return { cell: cell.id, walk: ended, tabs, stops };
+
+  const measureEach = async (keys: readonly string[]): Promise<void> => {
+    for (const k of keys) {
+      if (closed) return;
+      const target = page.locator(`[data-ring-census-k="${k}"]`);
+      if ((await target.count()) === 0) {
+        skipped.push(`k${k} left the page`);
+        continue;
+      }
+      // Shift sets keyboard modality (so :focus-visible matches on the focus that follows) and acts
+      // on nothing. An element that already holds focus is blurred first, so the browser's own
+      // focus scroll runs for it as for every other element.
+      await page.keyboard.press('Shift');
+      const what = await target
+        .evaluate((el, w) => {
+          el.setAttribute('data-ring-census-tried', w);
+          if (document.activeElement === el) (el as HTMLElement).blur();
+          (el as HTMLElement).focus();
+          return `${el.tagName.toLowerCase()}${el.getAttribute('role') ? `[${el.getAttribute('role')}]` : ''}`;
+        }, walk)
+        .catch(() => null);
+      if (what === null) {
+        skipped.push(`k${k} left the page`);
+        continue;
+      }
+      let read: StopRead;
+      try {
+        // Where focus LANDED is the stop: a Radix roving root hands it to its active item.
+        read = await readFocus(scope, walk, stops.length + 1);
+      } catch {
+        // The scope left the page (a menu or popover closes when the focus leaves it).
+        closed = true;
+        return;
+      }
+      if (read.state !== 'stop') {
+        // returned: focus went to a stop already measured; outside: out of the scope; body: nowhere.
+        skipped.push(`${what} ${read.state}`);
+        continue;
+      }
+      const n = stops.length + 1;
+      const { state: _state, checkbox, textControl, ...fields } = read;
+      void _state;
+      const kind: StopRecord['kind'] = checkbox ? 'checkbox' : 'house';
+      const control = page.locator(`[data-ring-census-stop="${walk}-${n}"]`);
+      const stop: StopRecord = { n, ...fields, kind, textControl: textControl === true, failures: [] };
+      try {
+        // noInk: an empty input or a transparent hit zone draws nothing; its box stands in for its ink.
+        const record = await measureRow(ctx, { id: `${row.id}#${n}`, kind, noInk: true, textControl: textControl === true }, control, '', { assert: false });
+        stop.failures = record.failures.map((failure) => ({ rule: failure.rule, message: maskText(failure.message).slice(0, 600) }));
+        stop.radius = record.radius;
+        stop.ringRadius = record.ringRadius;
+        stop.ratio = record.ratio;
+        stop.bandRatio = record.bandRatio;
+        stop.inkToRing = record.inkToRing;
+        stop.clippedBy = record.clippedBy ? { by: maskText(record.clippedBy.by), over: record.clippedBy.over } : record.clippedBy;
+        if (record.notHouse) stop.notHouse = maskText(record.notHouse).slice(0, 600);
+        if (record.outlineStyle) stop.outlineStyle = record.outlineStyle;
+        if (record.boxShadow) stop.boxShadow = record.boxShadow;
+      } catch (error) {
+        // The stop could not be read (it left the page while it was measured): kept as a failure, never dropped.
+        const message = maskText(`could not be read: ${firstLine(error)}`).slice(0, 600);
+        stop.failures = [{ rule: 'not-house', message }];
+        stop.notHouse = message;
+      }
+      stops.push(stop);
+    }
+  };
+
+  await measureEach(listed);
+  // Late arrivals: list again and measure what rendered after the first listing.
+  let late = 0;
+  if (!closed) {
+    const again = await listTabbable(scope).catch(() => null);
+    if (again === null) closed = true;
+    else {
+      const fresh = await scope.evaluate(
+        (_scopeEl, args) => args.keys.filter((k) => document.querySelector(`[data-ring-census-k="${k}"]`)?.getAttribute('data-ring-census-tried') !== args.walk),
+        { keys: again, walk },
+      );
+      late = fresh.length;
+      await measureEach(fresh);
+    }
+  }
+  return { cell: cell.id, walk: closed ? 'closed' : 'enumerated', listed: listed.length, late, skipped, stops };
 }
 
 function writeResult(name: string, body: unknown): string {

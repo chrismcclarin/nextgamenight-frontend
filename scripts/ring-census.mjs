@@ -337,7 +337,13 @@ export function joinResults(list, rawSurfaces) {
     const cells = Array.isArray(surface.cells) ? surface.cells : [];
     // The stop count of each cell, and how each cell's walk ended: a cell with no stops, or fewer
     // than its neighbours, says why (no-stops, left-scope, closed, returned, body, walk-cap).
-    walkLines.push(`surface: ${id} stops ${cells.map((cell) => (cell.stops ?? []).length).join(',') || 'none'} ms ${surface.ms ?? '?'}${cells.length > 0 ? ` walk ${cells.map((cell) => cell.walk ?? '?').join(',')}` : ''}`);
+    // AMENDED Phase 89.6-45 (D62): the enumerating walk ends enumerated or closed, and also says how
+    // many elements each cell listed, how many rendered late, and how many listed gave no stop.
+    const enumerated = cells.some((cell) => cell.listed !== undefined);
+    const perCell = (field) => cells.map((cell) => (Array.isArray(cell[field]) ? cell[field].length : (cell[field] ?? '?'))).join(',');
+    walkLines.push(
+      `surface: ${id} stops ${cells.map((cell) => (cell.stops ?? []).length).join(',') || 'none'} ms ${surface.ms ?? '?'}${cells.length > 0 ? ` walk ${cells.map((cell) => cell.walk ?? '?').join(',')}` : ''}${enumerated ? ` listed ${perCell('listed')} late ${perCell('late')} skipped ${perCell('skipped')}` : ''}`,
+    );
     msTotal += Number(surface.ms) || 0;
     for (const cell of cells) {
       if (cell.walk === 'walk-cap') red.set(`${id}|walk ${'walk-cap'} ${cell.cell}`, { id: `${id}|walk`, rule: 'walk-cap', cell: cell.cell });
@@ -775,6 +781,13 @@ function selfTest() {
   // How each cell's walk ended is printed beside its stop count: a cell with no stops says why.
   const walked = joinResults(list, [{ id: 'D25', ms: 10, cells: [{ cell: '320x568-dark-200', walk: 'no-stops', stops: [] }, { cell: '375x667-dark-100', walk: 'left-scope', stops: FIXTURE_STOPS.slice(0, 1) }] }]);
   check('the surface line names how each walk ended', walked.lines.filter((line) => line.startsWith('surface:')), ['surface: D25 stops 0,1 ms 10 walk no-stops,left-scope']);
+  // The enumerating walk (D62): each cell also says how many elements it listed, how many rendered late and how many gave no stop.
+  const enumeratedWalk = joinResults(list, [
+    { id: 'R16-specific', ms: 10, cells: [{ cell: '320x568-dark-200', walk: 'enumerated', listed: 9, late: 1, skipped: ['div[tablist] returned'], stops: FIXTURE_STOPS.slice(0, 1) }, { cell: '375x667-dark-100', walk: 'closed', listed: 3, late: 0, skipped: [], stops: [] }] },
+  ]);
+  check('the surface line names the listed, late and skipped counts of an enumerated walk', enumeratedWalk.lines.filter((line) => line.startsWith('surface:')), [
+    'surface: R16-specific stops 1,0 ms 10 walk enumerated,closed listed 9,3 late 1,0 skipped 1,0',
+  ]);
 
   check('the mask: an address', mask('Role for a@b.co'), 'Role for [masked]');
   check('the mask: a spaced number', mask('+1 202 555 0123'), '[masked]');
