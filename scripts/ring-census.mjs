@@ -40,6 +40,9 @@
 //       (Phase 89.6-45 D62: a candidate is dropped only when another's key strictly holds its key
 //       plus the literals written beside it in the same cn() call or array that are wholly on the
 //       stop; those literals never break a tie. See the AMENDED note in the join.)
+//       (Phase 89.6-48 D63: a dynamic ring row, a template literal with a substitution, is a
+//       candidate too, by the whole tokens of its fixed text; it is never counted or credited, so a
+//       static row cannot be credited by a stop the dynamic row explains as well or better.)
 //   (2) button: the static Button rows whose key is the stop's accessible name and whose
 //       narrowing tokens are all in the stop's class list, kept only when maximal (a CLOSED row,
 //       static className and variant, whose narrowing is a strict subset of another candidate's is
@@ -191,6 +194,29 @@ function siblingLiterals(node) {
 }
 
 /**
+ * The whole tokens of a template expression's fixed text: the head's and each span's, less every
+ * token that touches a substitution (the head's last token when the head does not end in
+ * whitespace; a span's first token when it does not start in whitespace; a span's last token when
+ * it is not the last span and does not end in whitespace). Sorted, each once.
+ */
+function fixedTokensOf(node) {
+  const out = new Set();
+  const head = node.head.text;
+  const headTokens = tokensOf(head);
+  if (headTokens.length > 0 && !/\s$/.test(head)) headTokens.pop();
+  headTokens.forEach((token) => out.add(token));
+  node.templateSpans.forEach((span, index) => {
+    const text = span.literal.text;
+    const spanTokens = tokensOf(text);
+    const last = index === node.templateSpans.length - 1;
+    if (spanTokens.length > 0 && !/^\s/.test(text)) spanTokens.shift();
+    if (spanTokens.length > 0 && !last && !/\s$/.test(text)) spanTokens.pop();
+    spanTokens.forEach((token) => out.add(token));
+  });
+  return [...out].sort();
+}
+
+/**
  * The rows of one set of files. files: [{ path, text }] (path relative to the repo root, with
  * forward slashes). Returns { rows: Map(id -> row), dynamic: Map(path -> count) }.
  */
@@ -202,6 +228,7 @@ export function extractRows(files, buttonVariants) {
     const id = `${file}|${kind}|dynamic#${counters[kind]}`;
     rows.set(id, { id, path: file, kind, dynamic: true });
     dynamic.set(file, (dynamic.get(file) ?? 0) + 1);
+    return rows.get(id);
   };
   for (const { path: file, text } of files) {
     const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, scriptKind(file));
@@ -219,7 +246,9 @@ export function extractRows(files, buttonVariants) {
         }
       } else if (ts.isTemplateExpression(node)) {
         const parts = [node.head.text, ...node.templateSpans.map((span) => span.literal.text)];
-        if (parts.some(holdsRingToken)) addDynamic(file, 'ring', counters);
+        // A dynamic ring row also keeps the whole tokens of its fixed text (fixedTokens), which the
+        // join lets compete for a stop (the dynamic-competes marker there). It is never counted in M.
+        if (parts.some(holdsRingToken)) addDynamic(file, 'ring', counters).fixedTokens = fixedTokensOf(node);
       }
       // button and checkbox rows
       const opening = ts.isJsxElement(node) ? node.openingElement : ts.isJsxSelfClosingElement(node) ? node : null;
@@ -343,6 +372,10 @@ export function joinResults(list, rawSurfaces) {
   const surfaces = rawSurfaces.map(maskDeep);
   const staticRows = [...list.rows.values()].filter((row) => !row.dynamic);
   const ringRows = staticRows.filter((row) => row.kind === 'ring').map((row) => ({ row, key: row.key.map(mask), siblings: (row.siblings ?? []).map((literal) => literal.map(mask)) }));
+  // Dynamic ring rows with a whole ring token in their fixed text: candidates by those tokens, never credited.
+  const dynamicRingRows = [...list.rows.values()]
+    .filter((row) => row.dynamic && row.kind === 'ring' && (row.fixedTokens ?? []).some((token) => RING_TOKEN.test(token)))
+    .map((row) => ({ row, key: row.fixedTokens.map(mask), siblings: [], dynamic: true }));
   const buttonRows = staticRows.filter((row) => row.kind === 'button').map((row) => ({ row, key: mask(row.key), narrowing: row.narrowing.map(mask), open: row.open === true }));
   const checkboxRows = staticRows.filter((row) => row.kind === 'checkbox').map((row) => ({ row, key: mask(row.key) }));
 
@@ -405,7 +438,9 @@ export function joinResults(list, rawSurfaces) {
         // group-home tabs to Tabs.tsx, which only Profile imports, because those tabs carry one of
         // TabsTrigger's other literals. Identical keys stay ambiguous; a ledger disambiguation names
         // the one stop that is a row's own.
-        let ringCandidates = ringRows
+        // AMENDED Phase 89.6-48 (D63): dynamic ring rows join the candidates by their fixed tokens; see the dynamic-competes marker.
+        // DECISION Phase 89.6-48 (dynamic-competes): a dynamic ring row (a template literal with a substitution) competes for a stop by the whole tokens of its fixed text OVER leaving it out of the join. Left out, a static literal in another file whose tokens are all on a stop the dynamic literal drew was credited with it (CI run 46222134171: R07-library's owner chips, drawn by src/app/components/GroupLibrary.js ("shrink-0 max-w-full wrap-break-word px-3 py-1 min-h-11"), credited src/app/groupPlanning/page.js's chip row). A dynamic row is never counted in M and never credited; it only takes back a credit a static row cannot prove. Changing this is a decision, not a cleanup.
+        let ringCandidates = [...ringRows, ...dynamicRingRows]
           .filter((candidate) => candidate.key.every((token) => classes.has(token)))
           .map((candidate) => {
             const tokens = new Set(candidate.key);
@@ -415,7 +450,9 @@ export function joinResults(list, rawSurfaces) {
         ringCandidates = ringCandidates.filter(
           (candidate) => !ringCandidates.some((other) => other !== candidate && other.key.length > candidate.tokens.size && [...candidate.tokens].every((token) => other.key.includes(token))),
         );
-        if (ringCandidates.length === 1) credited.push(ringCandidates[0].row.id);
+        // One static row left: credited. One dynamic row left: no credit and no ambiguous line (the
+        // stop falls to unmatched:). Two or more: one ambiguous line naming every id left.
+        if (ringCandidates.length === 1 && !ringCandidates[0].dynamic) credited.push(ringCandidates[0].row.id);
         else if (ringCandidates.length > 1) ambiguous.push({ stop: name, kind: 'ring', ids: ringCandidates.map((candidate) => candidate.row.id), what: whatOf(stop) });
 
         // (2) button rows: the accessible name, narrowed by the row's tokens.
@@ -787,6 +824,57 @@ function selfTest() {
   ];
   const tieJoin = joinResults(extractRows(tieFiles, variants), surfaceOf([stop(1, { classes: ['inline-flex', 'border-b-2', 'border-transparent', 'focus:outline-hidden', 'focus-visible:focus-ring-inset'], text: 'Friends' })]));
   check('(xiv) identical keys stay ambiguous though one has a literal beside it on the stop', [[...tieJoin.present], linesOf(tieJoin.lines, 'ambiguous:').length], [[], 1]);
+  // (xvi) a dynamic ring row competes for a stop by the whole tokens of its fixed text (Phase 89.6-48,
+  // D63). D63-shaped: a static ring literal of 15 tokens as one branch of a conditional className
+  // (groupPlanning/page.js's Switch poll chip), and a template literal whose fixed head holds 16
+  // tokens, the ring among them, before its substitution (GroupLibrary.js's owner chip). CI run
+  // 46222134171 credited the static row from a stop the template drew (R07-library).
+  const d63Files = [
+    file(
+      'src/app/planning.js',
+      "export const P = ({ pressed }) => <button className={pressed ? 'max-w-full px-3 py-1 min-h-11 min-w-11 rounded-full text-sm font-bold active:opacity-75 transition-colors focus:outline-hidden focus-visible:focus-ring bg-btn-primary text-btn-primary-text' : 'max-w-full px-3 py-1 min-h-11 min-w-11 rounded-full text-sm font-bold active:opacity-75 transition-colors focus:outline-hidden focus-visible:focus-ring bg-surface-muted text-content-secondary hover:text-content-primary'} />;",
+    ),
+    file(
+      'src/app/library.js',
+      "export const L = ({ on }) => <button className={`shrink-0 max-w-full wrap-break-word px-3 py-1 min-h-11 md:min-h-0 min-w-11 md:min-w-0 rounded-full text-sm font-bold active:opacity-75 transition-colors focus:outline-hidden focus-visible:focus-ring ${on ? 'bg-btn-primary text-btn-primary-text' : 'bg-surface-muted text-content-secondary hover:text-content-primary'}`} />;",
+    ),
+  ];
+  const d63List = extractRows(d63Files, variants);
+  const libraryHead = 'shrink-0 max-w-full wrap-break-word px-3 py-1 min-h-11 md:min-h-0 min-w-11 md:min-w-0 rounded-full text-sm font-bold active:opacity-75 transition-colors focus:outline-hidden focus-visible:focus-ring'.split(' ');
+  const libraryJoin = joinResults(d63List, surfaceOf([stop(1, { classes: [...libraryHead, 'bg-surface-muted', 'text-content-secondary', 'hover:text-content-primary'], text: 'Alice' })], 'R07-library'));
+  const unpressedId = 'src/app/planning.js|ring|active:opacity-75 bg-surface-muted focus-visible:focus-ring focus:outline-hidden font-bold hover:text-content-primary max-w-full min-h-11 min-w-11 px-3 py-1 rounded-full text-content-secondary text-sm transition-colors';
+  check(
+    '(xvi) a: a stop the template literal drew credits no ring row; one ambiguous line names the static row and the dynamic one',
+    [[...libraryJoin.present], linesOf(libraryJoin.lines, 'ambiguous:').map((line) => [line.includes(unpressedId), line.includes('src/app/library.js|ring|dynamic#1')])],
+    [[], [[true, true]]],
+  );
+  const planningJoin = joinResults(
+    d63List,
+    surfaceOf([stop(1, { classes: 'max-w-full px-3 py-1 min-h-11 min-w-11 rounded-full text-sm font-bold active:opacity-75 transition-colors focus:outline-hidden focus-visible:focus-ring bg-surface-muted text-content-secondary hover:text-content-primary'.split(' '), text: 'Poll' })], 'R08'),
+  );
+  check('(xvi) b: the static row keeps the credit of its own stop', [planningJoin.lines.find((line) => line.startsWith('rows present:')), [...planningJoin.present]], ['rows present: 1 of 2', [unpressedId]]);
+  // MemberChipStack-shaped: another file's static key of three tokens, a strict subset of the
+  // template's fixed tokens. The dynamic row out-ranks it by the maximal rule and is never credited.
+  const chipFiles = [
+    file('src/app/components/Stack.tsx', "export const S = () => <span className={cn('inline-flex min-h-11', 'active:opacity-75 focus:outline-hidden focus-visible:focus-ring')} />;"),
+    d63Files[1],
+  ];
+  const chipStackJoin = joinResults(extractRows(chipFiles, variants), surfaceOf([stop(1, { classes: [...libraryHead, 'bg-surface-muted'], text: 'Bob' })], 'R07-library'));
+  check(
+    '(xvi) c: a dynamic row out-ranks a static subset key: nothing credited, no ambiguous line, one unmatched line',
+    [[...chipStackJoin.present], linesOf(chipStackJoin.lines, 'ambiguous:').length, linesOf(chipStackJoin.lines, 'unmatched:').length],
+    [[], 0, 1],
+  );
+  // A template literal whose only ring token touches a substitution has no whole ring token: it never
+  // competes, so an existing static credit stands (kept whole, its fixed tokens would hold the static key).
+  const touchFiles = [file('src/app/one.js', "const a = 'rounded-sm focus-visible:focus-ring';"), file('src/app/touch.js', 'const t = `rounded-sm px-2 focus-visible:focus-ring${suffix}`;')];
+  const touchJoin = joinResults(extractRows(touchFiles, variants), surfaceOf([stop(1, { tag: 'a', classes: ['rounded-sm', 'px-2', 'focus-visible:focus-ring'], text: 'x' })]));
+  check('(xvi) d: a ring token touching a substitution never competes; the static credit stands', [...touchJoin.present], ['src/app/one.js|ring|focus-visible:focus-ring rounded-sm']);
+  // Partial tokens: the head's last token when the head does not end in whitespace, a span's first
+  // token when it does not start in whitespace, and a span's last token when it is not the last span
+  // and does not end in whitespace.
+  const partial = extractRows([file('src/app/partial.js', 'const p = `focus-visible:focus-ring a b${x}c d ${y} e f${z}g h`;')], variants);
+  check('(xvi) e: partial tokens are dropped from the fixed tokens', partial.rows.get('src/app/partial.js|ring|dynamic#1')?.fixedTokens, ['a', 'd', 'e', 'focus-visible:focus-ring', 'h']);
   // (i) two files with a static Cancel Button and one Cancel stop.
   const cancels = extractRows([file('src/app/c1.js', 'export const A = () => <Button>Cancel</Button>;'), file('src/app/c2.js', 'export const B = () => <Button>Cancel</Button>;')], variants);
   const cancelStops = surfaceOf([stop(1, { classes: ['btn', 'btn-primary'], text: 'Cancel' })]);
