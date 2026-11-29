@@ -34,6 +34,7 @@ import { test, expect, type Locator, type Page, type TestInfo } from '@playwrigh
 import { assertTheme, forceLightMode, settleUntilQuiet } from './support/contrast';
 import { expectNoApiWrites, settleAnimations } from './support/inFlight';
 import { ALL_ROWS, FULL_CELLS, applySweepCell, sweepWriteGuard, type SurfaceRow, type SweepCell } from './support/largeTextSurfaces/index';
+import { reachRecurring } from './support/largeTextSurfaces/profileA';
 import { measureRow, type CensusContext, type CensusRecord } from './support/ringGeometry';
 import { scrubbedFetch } from './support/scrubbedFetch';
 
@@ -171,6 +172,23 @@ async function openProfile(page: Page): Promise<void> {
   await page.getByRole('heading', { level: 2, name: 'Timezone', exact: true }).waitFor({ state: 'visible', timeout: 15_000 });
 }
 
+// Profile parts as R16-rest finds them (e2e/support/largeTextSurfaces/profileB.ts ("const cardWith = (page: Page, heading: string): Locator =>")
+// and its extras' Google Calendar zone); none of them is the header card, which can draw the
+// session's own name. The calendar status read's path, as profileA.ts matches it
+// (e2e/support/largeTextSurfaces/profileA.ts ("const isCalendarStatus = (url: URL): boolean =>")).
+const cardOf = (page: Page, heading: string): Locator => page.locator('.card').filter({ has: page.getByRole('heading', { level: 2, name: heading, exact: true }) });
+const calendarZoneOf = (page: Page): Locator => page.getByRole('heading', { level: 2, name: 'Google Calendar Integration', exact: true }).locator('xpath=ancestor::div[3]');
+const isCalendarStatus = (url: URL): boolean => /\/auth\/google\/status\/[^/]+$/.test(url.pathname);
+/** A reach that opens Profile and returns one card, found by its level-2 heading. */
+const profileCard =
+  (heading: string): CensusState['reach'] =>
+  async (page) => {
+    await openProfile(page);
+    const root = cardOf(page, heading);
+    await root.waitFor({ state: 'visible', timeout: 15_000 });
+    return { root };
+  };
+
 const CENSUS_STATES: readonly CensusState[] = [
   // Rows 1 and 3 (the logo and the phone menu button) and, at the desktop cell, rows 2 and 20 (the
   // desktop links and the desktop bell). O01's answers draw one pending invite, so the menu button
@@ -183,6 +201,62 @@ const CENSUS_STATES: readonly CensusState[] = [
       await page.goto('/');
       await page.getByRole('button', { name: 'Toggle menu', exact: true, includeHidden: true }).waitFor({ state: 'attached', timeout: 15_000 });
       return { root: page.getByRole('navigation', { name: 'Main', exact: true }) };
+    },
+  },
+
+  // ---- First wave: a scope only, or the desktop cell (plan 89.6-48 Task 3, commit A) ----
+  // Row 12: the floating feedback button, drawn only at a desktop width; O09 reaches it at 1280.
+  { id: 'S02-feedback-fab', surface: 'O09', cells: [DESKTOP_CELL], reach: async (page) => reachOf('O09')(page) },
+  // Row 51: Profile's breadcrumb (Home, Profile; no name).
+  {
+    id: 'S35-breadcrumb',
+    surface: 'R16-rest',
+    reach: async (page) => {
+      await openProfile(page);
+      return { root: page.getByRole('navigation', { name: 'Breadcrumb', exact: true }) };
+    },
+  },
+  // Row 59: the Google Calendar zone, not connected (Connect Google Calendar).
+  {
+    id: 'S39-calendar-zone',
+    surface: 'R16-rest',
+    answers: (url) => (isCalendarStatus(url) ? { connected: false } : undefined),
+    reach: async (page) => {
+      await openProfile(page);
+      await page.getByRole('button', { name: 'Connect Google Calendar', exact: true }).waitFor({ state: 'visible', timeout: 15_000 });
+      return { root: calendarZoneOf(page) };
+    },
+  },
+  // Rows 60 and 71: the Notification Preferences card (its switches; Switch.tsx shares its key, step 4).
+  { id: 'S41-notification-prefs', surface: 'R16-rest', reach: profileCard('Notification Preferences') },
+  // Row 61: the Tutorial card (Replay Tutorial; never pressed).
+  { id: 'S42-tutorial-card', surface: 'R16-rest', reach: profileCard('Tutorial') },
+  // Row 10: the Danger Zone section (Delete My Account; never pressed).
+  {
+    id: 'S43-danger-zone',
+    surface: 'R16-rest',
+    reach: async (page) => {
+      await openProfile(page);
+      const root = page.locator('section.card').filter({ has: page.getByRole('heading', { level: 2, name: 'Danger Zone', exact: true }) });
+      await root.waitFor({ state: 'visible', timeout: 15_000 });
+      return { root };
+    },
+  },
+  // Row 22: the whole Recurring Check-ins card with R08-schedules' two staged schedules (that row's
+  // root is the inner list only), so + New Schedule is in scope. Nothing is pressed.
+  {
+    id: 'S15-recurring-card',
+    surface: 'R08-schedules',
+    reach: async (page) => {
+      await reachRecurring(page);
+      await page.getByRole('heading', { level: 3, name: 'Saturday Afternoon Campaign Session', exact: true }).waitFor({ state: 'visible', timeout: 15_000 });
+      const root = page
+        .locator('div')
+        .filter({ has: page.getByRole('heading', { level: 3, name: 'Recurring Check-ins', exact: true }) })
+        .filter({ has: page.getByRole('button', { name: '+ New Schedule', exact: true }) })
+        .last();
+      await settleAnimations(root);
+      return { root };
     },
   },
 ];
