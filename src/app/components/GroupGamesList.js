@@ -596,7 +596,8 @@ export default function GroupGamesList({ games, groupId, onAddEvent, userRole, m
                     <p className="text-content-secondary mb-3">No games match these filters</p>
                     <button
                         onClick={() => { setFilterWinner(''); setFilterPicker(''); }}
-                        className="text-content-link hover:text-content-link-hover active:opacity-75 text-sm focus:outline-hidden focus-visible:focus-ring"
+                        // DECISION Phase 89.6-46 (ring-games-1): G2 side room paid back by a negative margin, with G1 rounded-sm (rounded-sm px-1 -mx-1, the house form) OVER a ring tight on the words — measured radius 0, ink to ring 2px left and right, every census cell on S13-history-no-match (owner pick O-1 B, 2026-11-22; rule 10). Changing this is a decision, not a cleanup.
+                        className="text-content-link hover:text-content-link-hover active:opacity-75 text-sm focus:outline-hidden focus-visible:focus-ring rounded-sm px-1 -mx-1"
                     >
                         Clear filters
                     </button>

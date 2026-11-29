@@ -19,7 +19,10 @@
 import * as React from 'react';
 import { render, screen, cleanup, waitFor, act, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { readFileSync } from 'node:fs';
+import { resolve as resolvePath } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { expectFocusRing } from '@/test-utils/focusRingAssert';
 
 vi.mock('@/app/components/TimezoneProvider', () => ({
   useTimezone: () => ({ timezone: 'America/New_York', setTimezone: vi.fn() }),
@@ -626,5 +629,18 @@ describe('GroupGamesList sort toggle announces the new order (A-34)', () => {
 
     await user.click(screen.getByRole('button', { name: 'Sort order: descending' }));
     expect(region?.textContent).toBe('Sort order: ascending');
+  });
+});
+
+describe('Clear filters ring (89.6-46)', () => {
+  it('Clear filters draws the house ring, rounded, with side room paid back by a negative margin (89.6-46 ring pin)', () => {
+    // Source read: the button shows only with a filter that matches nothing (census state S13).
+    const src = readFileSync(resolvePath(__dirname, 'GroupGamesList.js'), 'utf8');
+    const at = src.indexOf('Clear filters\n');
+    expect(at, 'the Clear filters button').toBeGreaterThan(-1);
+    const open = src.lastIndexOf('className="', at);
+    const classes = src.slice(open + 'className="'.length, src.indexOf('"', open + 'className="'.length)).split(/\s+/);
+    expectFocusRing(classes, 'Clear filters');
+    for (const token of ['rounded-sm', 'px-1', '-mx-1']) expect(classes).toContain(token);
   });
 });

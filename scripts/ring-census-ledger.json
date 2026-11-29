@@ -67,7 +67,6 @@
     "D23-loading|select p-2 border border-input rounded-btn": "89.6-46: house ring at src/app/components/BrowseMoreModal.js",
     "D23|input w-16 min-h-11 text-center p-1": "89.6-46: house ring at src/app/components/BrowseMoreModal.js",
     "D23|select p-2 border border-input rounded-btn": "89.6-46: house ring at src/app/components/BrowseMoreModal.js",
-    "S13-history-no-match|button text-content-link hover:text-content-link-hover active:opacity-75 text-sm": "89.6-46: G1 radius at src/app/components/GroupGamesList.js; 89.6-46: G2 side room at src/app/components/GroupGamesList.js",
     "src/app/groupPlanning/page.js|ring|focus-visible:focus-ring focus:outline-hidden hover:text-content-link-hover text-content-link transition-colors": "89.6-46: G1 radius at src/app/groupPlanning/page.js; 89.6-46: G2 side room at src/app/groupPlanning/page.js"
   },
   "disambiguations": {
@@ -93,6 +92,7 @@
     "src/app/components/MemberChipStack.tsx|ring|active:opacity-75 focus-visible:focus-ring focus:outline-hidden": "R01#22@320x568-dark-200",
     "src/app/availability-form/[token]/page.js|button|Try again": "S25-availability-error#1@320x568-dark-200",
     "src/app/components/FeedbackForm.js|button|Submit": "S16-report-typed#2@320x568-dark-200",
+    "src/app/components/GroupGamesList.js|ring|-mx-1 active:opacity-75 focus-visible:focus-ring focus:outline-hidden hover:text-content-link-hover px-1 rounded-sm text-content-link text-sm": "S13-history-no-match#1@320x568-dark-200",
     "src/app/components/GroupLibrary.js|ring|-mx-1 active:opacity-75 focus-visible:focus-ring focus:outline-hidden hover:text-content-link-hover px-1 rounded-sm text-content-link text-sm": "S14-library-no-match#1@320x568-dark-200",
     "src/app/invite/accept/page.js|button|Go Home": "CS1-invite-accepted#2@320x568-dark-200",
     "src/app/invite/game/[token]/page.js|button|Go Home": "S26-game-expired#1@320x568-dark-200",
@@ -104,7 +104,6 @@
     "src/app/about/page.js|ring|focus-visible:focus-ring focus:outline-hidden hover:text-content-accent-hover rounded-sm text-content-accent underline": "R02#1@320x568-dark-200",
     "src/app/privacy/page.js|ring|focus-visible:focus-ring focus:outline-hidden hover:text-content-accent-hover rounded-sm text-content-accent underline": "R12#1@320x568-dark-200",
     "src/app/terms/page.js|ring|focus-visible:focus-ring focus:outline-hidden hover:text-content-accent-hover rounded-sm text-content-accent underline": "R15#1@320x568-dark-200",
-    "src/app/components/grouplist.js|ring|focus-visible:focus-ring-inset min-h-11": "R01-empty#3@320x568-dark-200",
-    "src/app/components/GroupGamesList.js|ring|active:opacity-75 focus-visible:focus-ring focus:outline-hidden hover:text-content-link-hover text-content-link text-sm": "S13-history-no-match#1@320x568-dark-200"
+    "src/app/components/grouplist.js|ring|focus-visible:focus-ring-inset min-h-11": "R01-empty#3@320x568-dark-200"
   }
 }
