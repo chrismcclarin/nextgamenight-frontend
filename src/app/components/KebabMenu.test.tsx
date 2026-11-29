@@ -466,11 +466,11 @@ describe('KebabMenu busy item (rule 1, 88.9-46)', () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
-  // 88.9-52 W31: a twoTap item's label sits in a cell as wide as its longest armed words, so a
+  // 88.9-52 W31 (the title follows the amended body, 89.6-46 for D59 item b): a twoTap item's label sits in a cell as wide as its longest armed words, so a
   // spinner placed after that cell sat about 90px right of a short word (measured on the member
   // menu's Remove). jsdom has no layout, so the pin is the spinner's place in the tree: inside the
   // label's own cell, straight after the word.
-  it('W31 (88.9-52): a busy twoTap item shows its spinner straight after the word, inside the label cell; a plain busy item keeps it after the label', async () => {
+  it('W31 (88.9-52, amended 89.6-47): the spinner of a busy twoTap item is a direct child of the item, never inside the label cell, which holds the word alone; a plain busy item keeps it after the label', async () => {
     render(
       <KebabMenu
         ariaLabel="Member actions"
