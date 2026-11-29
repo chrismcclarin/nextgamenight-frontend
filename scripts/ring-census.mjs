@@ -40,7 +40,9 @@
 //       (Phase 89.6-45 D62: a candidate's key is judged together with the literals written beside it
 //       in the same cn() call or array that are wholly on the stop; see the AMENDED note in the join.)
 //   (2) button: the static Button rows whose key is the stop's accessible name and whose
-//       narrowing tokens are all in the stop's class list. One row: credited. More: ambiguous.
+//       narrowing tokens are all in the stop's class list, kept only when maximal (a row whose
+//       narrowing is a strict subset of another candidate's is dropped; Phase 89.6-45 D62
+//       continuation). One row: credited. More: ambiguous.
 //   (3) checkbox: the checkbox rows whose key is the stop's aria-label, id or name.
 // A red line is printed per failed rule per credited row id; a stop that credited no row uses the
 // unmatched id <surface id>|<tag> <first 4 class tokens> (masked like every string from the page).
@@ -406,7 +408,15 @@ export function joinResults(list, rawSurfaces) {
         // (2) button rows: the accessible name, narrowed by the row's tokens.
         const label = labelOf(stop);
         if (label !== '') {
-          const buttonCandidates = buttonRows.filter((candidate) => candidate.key === label && candidate.narrowing.every((token) => ownClasses.has(token)));
+          // AMENDED Phase 89.6-45 (D62 continuation): maximal narrowing, as rule (1) keeps maximal
+          // keys: a candidate whose narrowing tokens are a strict subset of another candidate's is
+          // dropped (the other one's extra tokens, a className of its own, are on the stop). An
+          // equal tie stays ambiguous.
+          let buttonCandidates = buttonRows.filter((candidate) => candidate.key === label && candidate.narrowing.every((token) => ownClasses.has(token)));
+          buttonCandidates = buttonCandidates.filter(
+            (candidate) =>
+              !buttonCandidates.some((other) => other !== candidate && other.narrowing.length > candidate.narrowing.length && candidate.narrowing.every((token) => other.narrowing.includes(token))),
+          );
           if (buttonCandidates.length === 1) credited.push(buttonCandidates[0].row.id);
           else if (buttonCandidates.length > 1) ambiguous.push({ stop: name, kind: 'button', ids: buttonCandidates.map((candidate) => candidate.row.id), what: whatOf(stop) });
         }
@@ -752,6 +762,18 @@ function selfTest() {
   const cancelStops = surfaceOf([stop(1, { classes: ['btn', 'btn-primary'], text: 'Cancel' })]);
   const cancelJoin = joinResults(cancels, cancelStops);
   check('(i) two Cancel rows, one Cancel stop', [cancelJoin.lines[0], linesOf(cancelJoin.lines, 'ambiguous:').length], ['rows present: 0 of 2', 1]);
+  // (xiii) the maximal rule for Button rows too (D62 continuation, Rule 1): two "Leave Group" Buttons
+  // of one variant, one with className="ml-auto". A stop carrying ml-auto is the className one (its
+  // narrowing is a strict superset of the other's); a stop without it can only be the other. The
+  // plain tie of (i) stays ambiguous. CI showed the D13 "Leave Group" stop renumbered between two
+  // runs of one head, so a disambiguation naming it could not hold.
+  const leaves = extractRows(
+    [file('src/app/settings.js', 'export const A = () => <Button variant="danger">Leave Group</Button>;'), file('src/app/members.js', 'export const B = () => <Button variant="danger" className="ml-auto">Leave Group</Button>;')],
+    variants,
+  );
+  const leaveOf = (classes) => [...joinResults(leaves, surfaceOf([stop(1, { classes, text: 'Leave Group' })])).present];
+  check('(xiii) a Leave Group stop with ml-auto credits the className Button row', leaveOf(['btn', 'btn-danger', 'ml-auto']), ['src/app/members.js|button|Leave Group']);
+  check('(xiii) a Leave Group stop without ml-auto credits the plain Button row', leaveOf(['btn', 'btn-danger']), ['src/app/settings.js|button|Leave Group']);
   // (vi) a Button stop credits its Button row and the Button ring row: two kinds, no ambiguity.
   const saveFiles = [file('src/components/ui/Button.tsx', FIXTURE_BUTTON), file('src/app/save.js', 'export const S = () => <Button>Save</Button>;')];
   const saveJoin = joinResults(extractRows(saveFiles, variants), surfaceOf([stop(1, { classes: ['btn', 'btn-primary', 'focus:outline-hidden', 'focus-visible:focus-ring'], text: 'Save' })]));
