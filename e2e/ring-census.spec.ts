@@ -209,6 +209,24 @@ async function openPhoneTyped(page: Page): Promise<{ root: Locator } & { click: 
   await expect(save).not.toHaveAttribute('aria-disabled', 'true');
   return { root: phoneBlockOf(field), click: () => save.click() };
 }
+const createEventOf = (page: Page): Locator => page.getByRole('dialog', { name: 'Create Event', exact: true });
+/** Create Event as D21-readonly opens it, then Manual Entry (pressed only when the visual calendar shows). */
+async function openCreateEventManual(page: Page): Promise<Locator> {
+  await reachOf('D21-readonly')(page);
+  const dialog = createEventOf(page);
+  const manual = dialog.getByRole('button', { name: 'Switch to Manual Entry', exact: true });
+  if ((await manual.count()) > 0) await manual.click();
+  await dialog.getByRole('button', { name: 'Next week', exact: true }).waitFor({ state: 'visible', timeout: 10_000 });
+  return dialog;
+}
+/** A datetime-local value days from now, in the page's own time zone (negative: in the past). */
+async function localDateTime(page: Page, days: number): Promise<string> {
+  return page.evaluate((d) => {
+    const at = new Date(Date.now() + d * 86_400_000);
+    const pad = (n: number): string => String(n).padStart(2, '0');
+    return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}T19:00`;
+  }, days);
+}
 /** A reach that opens Profile and returns one card, found by its level-2 heading. */
 const profileCard =
   (heading: string): CensusState['reach'] =>
@@ -436,6 +454,129 @@ const CENSUS_STATES: readonly CensusState[] = [
       return { root };
     },
     targets: (page) => page.locator('[data-page-frame] [tabindex="-1"]'),
+  },
+
+  // ---- Home (commit C) ----
+  // Row 49: the removed-from-group notice (it shows after a dwell); its Dismiss is never pressed.
+  {
+    id: 'S03-removed-notice',
+    surface: 'R01',
+    reach: async (page) => {
+      await page.goto('/?removedFrom=e2e');
+      const root = page.locator('[data-testid="removed-from-group-status"]').locator('xpath=..');
+      await root.getByRole('button', { name: 'Dismiss', exact: true }).waitFor({ state: 'visible', timeout: 15_000 });
+      await settleAnimations(root);
+      return { root };
+    },
+  },
+  // Row 30: the tutorial's Welcome slide (the self read staged with tutorial_version 0). Nothing is pressed.
+  {
+    id: 'S04-tutorial',
+    surface: 'R01',
+    reach: async (page) => {
+      await stageSelf(page, { tutorial_version: 0 });
+      await page.goto('/');
+      const start = page.getByRole('button', { name: 'Show me how it works', exact: true });
+      await start.waitFor({ state: 'visible', timeout: 15_000 });
+      const root = start.locator('xpath=..');
+      await settleAnimations(root);
+      return { root };
+    },
+  },
+
+  // ---- Create Event (commit C): D21-readonly's reach opens it with the staged roster; each state
+  // then changes form state only. The root is the narrowest box holding the target controls. ----
+  // Rows 25 and 26: Manual Entry, one week on, so Previous week and Today enable.
+  {
+    id: 'S05-week-nav',
+    surface: 'D21-readonly',
+    reach: async (page) => {
+      const dialog = await openCreateEventManual(page);
+      const previous = dialog.getByRole('button', { name: 'Previous week', exact: true });
+      const next = dialog.getByRole('button', { name: 'Next week', exact: true });
+      await next.click();
+      await expect(previous).toBeEnabled({ timeout: 10_000 });
+      // A has-locator is matched inside each candidate, so it starts at the page, not at the dialog.
+      const root = dialog
+        .locator('div')
+        .filter({ has: page.getByRole('button', { name: 'Previous week', exact: true }) })
+        .filter({ has: page.getByRole('button', { name: 'Next week', exact: true }) })
+        .last();
+      await settleAnimations(root);
+      return { root };
+    },
+  },
+  // Rows 27 and 28: the staged member Alice's Remove pressed (form state only), so the Undo bar
+  // shows; it names whoever it removed, so it is the staged row, never the session's own.
+  {
+    id: 'S06-undo-bar',
+    surface: 'D21-readonly',
+    reach: async (page) => {
+      await reachOf('D21-readonly')(page);
+      const dialog = createEventOf(page);
+      const participants = dialog.getByRole('group', { name: 'Participants (required)', exact: true });
+      await participants.locator('div.border-b').filter({ has: page.getByText('Alice', { exact: true }) }).first().getByRole('button', { name: 'Remove', exact: true }).click();
+      const undo = dialog.getByRole('button', { name: /^Undo/ });
+      const dismiss = dialog.getByRole('button', { name: /^Dismiss undo for/ });
+      await undo.waitFor({ state: 'visible', timeout: 10_000 });
+      const root = dialog
+        .locator('div')
+        .filter({ has: page.getByRole('button', { name: /^Undo/ }) })
+        .filter({ has: page.getByRole('button', { name: /^Dismiss undo for/ }) })
+        .last();
+      await settleAnimations(root);
+      return { root };
+    },
+  },
+  // Rows 5 and 6: Manual Entry, a start 14 days ahead (the RSVP field shows only for a future start)
+  // and a deadline 7 days ahead (the ballot editor mounts), + Add game option pressed once.
+  {
+    id: 'S07-ballot-editor',
+    surface: 'D21-readonly',
+    reach: async (page) => {
+      const dialog = await openCreateEventManual(page);
+      await dialog.locator('#start_date').fill(await localDateTime(page, 14));
+      await dialog.locator('#rsvp_deadline').fill(await localDateTime(page, 7));
+      const add = dialog.getByRole('button', { name: '+ Add game option', exact: true });
+      await add.click();
+      const remove = dialog.getByRole('button', { name: /^Remove game option/ });
+      await remove.first().waitFor({ state: 'visible', timeout: 10_000 });
+      const root = dialog
+        .locator('div')
+        .filter({ has: page.getByRole('button', { name: '+ Add game option', exact: true }) })
+        .filter({ has: page.getByRole('button', { name: /^Remove game option/ }) })
+        .last();
+      await settleAnimations(root);
+      return { root };
+    },
+  },
+  // Row 11: Manual Entry, a start 7 days back, so the result fields show (the group-win checkbox).
+  {
+    id: 'S08-result-fields',
+    surface: 'D21-readonly',
+    reach: async (page) => {
+      const dialog = await openCreateEventManual(page);
+      await dialog.locator('#start_date').fill(await localDateTime(page, -7));
+      const checkbox = dialog.locator('#is_group_win');
+      await checkbox.waitFor({ state: 'visible', timeout: 10_000 });
+      const root = dialog.locator('div').filter({ has: page.locator('#is_group_win') }).last();
+      await settleAnimations(root);
+      return { root };
+    },
+  },
+  // Row 24: the self read staged with no timezone (registered before the reach navigates), so the
+  // nudge banner shows; the provider writes only on a pick, and expectNoApiWrites fails any write.
+  {
+    id: 'S09-timezone-nudge',
+    surface: 'D21-readonly',
+    reach: async (page) => {
+      await stageSelf(page, { timezone: null });
+      await reachOf('D21-readonly')(page);
+      const root = createEventOf(page).getByRole('status').filter({ hasText: 'Your timezone isn' });
+      await root.waitFor({ state: 'visible', timeout: 15_000 });
+      await settleAnimations(root);
+      return { root };
+    },
   },
 ];
 
