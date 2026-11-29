@@ -179,6 +179,36 @@ async function openProfile(page: Page): Promise<void> {
 const cardOf = (page: Page, heading: string): Locator => page.locator('.card').filter({ has: page.getByRole('heading', { level: 2, name: heading, exact: true }) });
 const calendarZoneOf = (page: Page): Locator => page.getByRole('heading', { level: 2, name: 'Google Calendar Integration', exact: true }).locator('xpath=ancestor::div[3]');
 const isCalendarStatus = (url: URL): boolean => /\/auth\/google\/status\/[^/]+$/.test(url.pathname);
+// The collection card by its heading (with the BGG search open its toggle reads Hide Search):
+// e2e/support/largeTextSurfaces/profileB.ts ("The card is found by its heading here").
+const collectionCardByHeading = (page: Page): Locator => page.locator('.card').filter({ has: page.getByRole('heading', { level: 2, name: /^My Game Collection/ }) });
+// The phone block (src/app/userProfile/page.js ("<div className=\"mt-2\" ref={phoneInputRef}>")), found from a control inside it.
+const phoneBlockOf = (inner: Locator): Locator => inner.locator('xpath=ancestor::div[@class="mt-2"][1]');
+const STAGED_PHONE = '+12025550143';
+const isSelfPhonePath = (url: URL): boolean => /\/users\/[^/]+\/phone$/.test(url.pathname);
+const sessionDeadRouted = new WeakSet<Page>();
+// Eight owned games in R16-rest's shape (id, name, year, picture), synthetic ids no seed owns.
+const EIGHT_GAMES = ['Azul', 'Brass', 'Catan', 'Dune', 'Everdell', 'Fog', 'Gloomhaven', 'Hanabi'].map((name, i) => ({
+  id: `89648000-0000-4000-8000-00000000000${i + 1}`,
+  name,
+  year_published: 2010 + i,
+  image_url: null,
+}));
+/**
+ * Profile with an unverified phone typed in: the self read staged with sms_enabled and no phone, a
+ * valid number typed into Phone number (typing runs the validation), and Save & Verify enabled. The
+ * root is the phone block. Returns Save & Verify, which only CL1 presses.
+ */
+async function openPhoneTyped(page: Page): Promise<{ root: Locator } & { click: () => Promise<void> }> {
+  await stageSelf(page, { sms_enabled: true, phone: null, phone_verified: false });
+  await openProfile(page);
+  const field = page.getByRole('textbox', { name: 'Phone number', exact: true });
+  await field.fill('+1 202 555 0143');
+  const save = page.getByRole('button', { name: 'Save & Verify', exact: true });
+  await expect(save).toBeEnabled({ timeout: 10_000 });
+  await expect(save).not.toHaveAttribute('aria-disabled', 'true');
+  return { root: phoneBlockOf(field), click: () => save.click() };
+}
 /** A reach that opens Profile and returns one card, found by its level-2 heading. */
 const profileCard =
   (heading: string): CensusState['reach'] =>
@@ -258,6 +288,154 @@ const CENSUS_STATES: readonly CensusState[] = [
       await settleAnimations(root);
       return { root };
     },
+  },
+
+  // ---- Profile, staged data (commit B). The phone states' root is the phone block alone; its number
+  // is staged or typed (a 555-01xx number, reserved for fiction) and no input value is ever read. ----
+  // Rows 52 and 53: the username editor open (Save and Cancel; Save is never pressed).
+  {
+    id: 'S36-username-editor',
+    surface: 'R16-identity',
+    reach: async (page) => {
+      await reachOf('R16-identity')(page);
+      await page.getByRole('button', { name: 'Edit username', exact: true }).click();
+      const save = page.getByRole('button', { name: 'Save', exact: true });
+      const cancel = page.getByRole('button', { name: 'Cancel', exact: true });
+      await save.waitFor({ state: 'visible', timeout: 15_000 });
+      const root = page.locator('div').filter({ has: save }).filter({ has: cancel }).last();
+      await settleAnimations(root);
+      return { root };
+    },
+  },
+  // Row 54: an unverified phone typed in (Save & Verify enabled; never pressed).
+  { id: 'S37-phone-unverified', surface: 'R16-availability', reach: async (page) => openPhoneTyped(page) },
+  // Row 57: a verified phone (Change number in the verified row).
+  {
+    id: 'S38-phone-verified',
+    surface: 'R16-availability',
+    reach: async (page) => {
+      await stageSelf(page, { sms_enabled: true, phone: STAGED_PHONE, phone_verified: true });
+      await openProfile(page);
+      const change = page.getByRole('button', { name: 'Change number', exact: true });
+      await change.waitFor({ state: 'visible', timeout: 15_000 });
+      return { root: phoneBlockOf(change) };
+    },
+  },
+  // Rows 55 and 56 (D62 ruling 4, last attempt, answered write): the savePhone POST answered 200 in
+  // the browser, so the block moves to code entry (Verify, Change number); six digits typed enable
+  // Verify, which is never pressed.
+  {
+    id: 'CL1-phone-verifying',
+    surface: 'R16-availability',
+    reach: async (page) => {
+      await routeWrite(page, isSelfPhonePath, 'POST', 200, {});
+      const save = await openPhoneTyped(page);
+      await save.click();
+      const code = page.getByRole('textbox', { name: 'Verification code', exact: true });
+      await code.waitFor({ state: 'visible', timeout: 15_000 });
+      // The page draws a second control named Verify outside the block: Verify is found in the block.
+      const block = phoneBlockOf(code);
+      // Verify enables once six digits are typed (typing sends nothing; Verify is never pressed).
+      await code.fill('123456');
+      await expect(block.getByRole('button', { name: 'Verify', exact: true })).toBeEnabled({ timeout: 10_000 });
+      return { root: block };
+    },
+  },
+  // Row 50 (last attempt, answered write): the phone removal DELETE answered 200 in the browser with
+  // the self body stageSelf last served, phone cleared and sms_enabled kept, so the SMS-disabled
+  // banner shows. Remove is pressed twice (the two-tap gate); the banner is the root.
+  {
+    id: 'CL2-sms-banner',
+    surface: 'R16-availability',
+    reach: async (page) => {
+      await routeWrite(page, isSelfPhonePath, 'DELETE', 200, () => ({ ...(selfServed.get(page) ?? {}), phone: null, phone_verified: false, sms_enabled: true }));
+      await stageSelf(page, { sms_enabled: true, phone: STAGED_PHONE, phone_verified: true });
+      await openProfile(page);
+      const change = page.getByRole('button', { name: 'Change number', exact: true });
+      await change.waitFor({ state: 'visible', timeout: 15_000 });
+      const remove = phoneBlockOf(change).getByRole('button', { name: 'Remove', exact: true });
+      await remove.click();
+      await expect(phoneBlockOf(change).getByRole('button', { name: 'Tap again to remove', exact: true })).toBeVisible({ timeout: 10_000 });
+      await phoneBlockOf(change).getByRole('button', { name: 'Tap again to remove', exact: true }).click();
+      const banner = page.getByText('SMS disabled — add a phone number to re-enable.', { exact: true }).locator('xpath=..');
+      await banner.waitFor({ state: 'visible', timeout: 15_000 });
+      await settleAnimations(banner);
+      return { root: banner };
+    },
+  },
+  // Row 58: the Calendar zone with D32's answer (connected): Disconnect Calendar, never pressed.
+  {
+    id: 'S40-calendar-connected',
+    surface: 'D32',
+    reach: async (page) => {
+      await openProfile(page);
+      await page.getByRole('button', { name: 'Disconnect Calendar', exact: true }).waitFor({ state: 'visible', timeout: 15_000 });
+      return { root: calendarZoneOf(page) };
+    },
+  },
+  // Rows 62 and 63: a BGG username typed (Import Collection enables) and + Add from BGG open with a
+  // query typed (Search enables). Neither is pressed. With the search open the toggle reads Hide
+  // Search, so the card is found by its heading, as R16-bgg finds it.
+  {
+    id: 'S44-bgg-typed',
+    surface: 'R16-rest',
+    reach: async (page) => {
+      await reachOf('R16-rest')(page);
+      await page.getByRole('textbox', { name: 'BoardGameGeek username', exact: true }).fill('censusbggname');
+      await page.getByRole('button', { name: '+ Add from BGG', exact: true }).click();
+      await page.getByRole('textbox', { name: 'Search BoardGameGeek' }).fill('twilight');
+      await expect(page.getByRole('button', { name: 'Import Collection', exact: true })).not.toHaveAttribute('aria-disabled', 'true');
+      const root = collectionCardByHeading(page);
+      await settleAnimations(root);
+      return { root };
+    },
+  },
+  // Rows 64 and 65: eight owned games (more than any width shows closed), the collection bar pressed;
+  // the app then moves focus to the first revealed title (a tabindex -1 target).
+  {
+    id: 'S45-collection-open',
+    surface: 'R16-rest',
+    answers: (url) => (/\/user-games\/user\/[^/]+$/.test(url.pathname) ? EIGHT_GAMES : undefined),
+    reach: async (page) => {
+      await openProfile(page);
+      const bar = page.getByRole('button', { name: `Show all ${EIGHT_GAMES.length} games`, exact: true });
+      await bar.click();
+      // Open, the bar reads Show fewer.
+      await expect(page.getByRole('button', { name: 'Show fewer', exact: true })).toHaveAttribute('aria-expanded', 'true');
+      const root = collectionCardByHeading(page);
+      await settleAnimations(root);
+      return { root };
+    },
+    targets: (page) => collectionCardByHeading(page).locator('[tabindex="-1"]'),
+  },
+  // Row 66 (and row 69 if the frame's banner draws Sign in): the self read answered 401, so Profile
+  // shows its session-dead frame, which takes focus (a tabindex -1 target). The page's one sign-in
+  // redirect has already happened (its latch is set before the page loads), as when a person comes
+  // back from signing in and the token is still refused: src/lib/hooks/useSignInRedirect.ts
+  // ("const SIGN_IN_LATCH_PREFIX = 'ngauth:signinRedirect:';"). Without the latch the 401 sends the
+  // page to the sign-in route (first local attempt, plan 89.6-48).
+  {
+    id: 'S46-session-dead',
+    surface: 'R16-availability',
+    reach: async (page) => {
+      if (!sessionDeadRouted.has(page)) {
+        sessionDeadRouted.add(page);
+        await page.route(isSelfPath, async (route) => {
+          if (route.request().method() !== 'GET') {
+            await route.fallback();
+            return;
+          }
+          await route.fulfill({ status: 401, json: { error: 'unauthorized' } });
+        });
+        await page.addInitScript(() => window.sessionStorage.setItem('ngauth:signinRedirect:/userProfile', '1'));
+      }
+      await page.goto('/userProfile');
+      const root = page.locator('[data-page-frame]');
+      await root.waitFor({ state: 'visible', timeout: 20_000 });
+      await settleAnimations(root);
+      return { root };
+    },
+    targets: (page) => page.locator('[data-page-frame] [tabindex="-1"]'),
   },
 ];
 
