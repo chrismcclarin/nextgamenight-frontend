@@ -173,9 +173,14 @@ export default function PromptScheduleReadOnly({ groupId, groupPageUrl }) {
         </>
       )}
 
+      {/* DECISION Phase 89.6-46 (ring-schedules-1): shared focus-ring utility, G1 rounded-sm and G2 side room paid
+          back by a negative margin on every line (box-decoration-clone) OVER the browser's own outline plan 13
+          missed — measured not-house on D07, D07-shell and D07-leave in every census cell (owner pick O-1 B,
+          2026-11-22; rule 10). The census holds G2 to this link (its parent has no words of its own). Changing
+          this is a decision, not a cleanup. */}
       <a
         href={groupPageUrl}
-        className="text-content-link hover:text-content-link-hover text-sm"
+        className="text-content-link hover:text-content-link-hover text-sm rounded-sm px-1 -mx-1 box-decoration-clone focus:outline-hidden focus-visible:focus-ring"
       >
         Manage on group page &rarr;
       </a>
