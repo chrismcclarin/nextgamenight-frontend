@@ -2022,7 +2022,13 @@ function GroupHomePage(){
                 AMENDED Phase 89.6-17 (tab-edge): the selected tab's underline is the tab-indicator
                 token (owner pick O-3 = U1, 2026-11-22), a floor fix: purple-600 measured 2.9867 on the
                 dark page ground (floor 3.0), purple-500 measures 4.1790; light is unchanged. The
-                five-tab structure stays Phase 88.9.1's. Changing this is a decision, not a cleanup. */}
+                five-tab structure stays Phase 88.9.1's.
+                AMENDED Phase 89.6-46: owner pick O-1 = B, 2026-11-22 ('Two-colour ring, 2px: a thin inner
+                band plus a darker outer ring'); while a tab holds keyboard focus its two bottom corners
+                round to 4px, so its inset ring has no square corner (ring-group-1 below). At rest the
+                bottom stays flat and fused with the strip line (T1 kept). Changing this is a decision,
+                not a cleanup. */}
+            {/* DECISION Phase 89.6-46 (ring-group-1): G1 rounded-sm on the bottom corners, only while the tab holds keyboard focus (focus-visible:rounded-b-sm), OVER a square ring, and OVER a resting rounded-b-sm or a four-corner focus-visible:rounded-sm, which would curve the flat bottom at rest or shrink the 8px top corners while focused — measured radius 0 (the bottom corners), ring corner 0, clippedBy none, every census cell on R07, R07-emoji, R07-long, R07-library and R07-library-empty (owner pick O-1 B, 2026-11-22; rule 10). Changing this is a decision, not a cleanup. */}
             <div className="relative border-b border-line mb-4">
                 <div ref={tabStripRef} className="flex overflow-x-auto">
                     <button
@@ -2030,7 +2036,7 @@ function GroupHomePage(){
                         onFocus={focusTab}
                         onClick={() => pressTab('home', overviewTabRef)}
                         aria-current={activeTab === 'home' ? 'true' : undefined}
-                        className={`shrink-0 px-4 py-2 text-sm active:opacity-75 transition-colors focus:outline-hidden focus-visible:focus-ring-inset min-h-11 min-w-11 rounded-t-btn ${
+                        className={`shrink-0 px-4 py-2 text-sm active:opacity-75 transition-colors focus:outline-hidden focus-visible:focus-ring-inset min-h-11 min-w-11 rounded-t-btn focus-visible:rounded-b-sm ${
                             activeTab === 'home'
                                 ? 'text-btn-primary-text bg-btn-primary border-b-2 border-tab-indicator'
                                 : 'text-content-secondary hover:text-content-primary'
@@ -2043,7 +2049,7 @@ function GroupHomePage(){
                         onFocus={focusTab}
                         onClick={() => pressTab('library', libraryTabRef)}
                         aria-current={activeTab === 'library' ? 'true' : undefined}
-                        className={`shrink-0 px-4 py-2 text-sm active:opacity-75 transition-colors focus:outline-hidden focus-visible:focus-ring-inset min-h-11 min-w-11 rounded-t-btn ${
+                        className={`shrink-0 px-4 py-2 text-sm active:opacity-75 transition-colors focus:outline-hidden focus-visible:focus-ring-inset min-h-11 min-w-11 rounded-t-btn focus-visible:rounded-b-sm ${
                             activeTab === 'library'
                                 ? 'text-btn-primary-text bg-btn-primary border-b-2 border-tab-indicator'
                                 : 'text-content-secondary hover:text-content-primary'

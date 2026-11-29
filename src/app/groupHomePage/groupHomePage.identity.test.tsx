@@ -11,7 +11,7 @@ import * as React from 'react';
 import { render, screen, waitFor, cleanup, within, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FOCUS_RING_CLASSES, expectFocusRing, expectRingGround } from '@/test-utils/focusRingAssert';
+import { FOCUS_RING_CLASSES, expectFocusRing, expectFocusRingInset, expectRingGround } from '@/test-utils/focusRingAssert';
 
 const SELF_UUID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 
@@ -2215,5 +2215,21 @@ describe('groupHomePage — play history never widens the page (88.9-52 R4-A3)',
     expect(box.className.split(/\s+/)).toEqual(['wrap-break-word']);
     // The box holds the list alone, so nothing else on the page changes how it wraps.
     expect(box.children).toHaveLength(1);
+  });
+});
+
+describe('the group tabs ring (89.6-46)', () => {
+  it('both tabs draw the inset house ring and round their bottom corners only while focused (89.6-46 ring pin)', () => {
+    // Source read: both tab buttons carry one class string in page.js (ring-group-1).
+    const src = fs.readFileSync(path.join(__dirname, 'page.js'), 'utf8');
+    const strings = src.match(/className=\{`shrink-0 px-4 py-2 text-sm [^$]*\$\{/g) ?? [];
+    expect(strings, 'the two tab class strings').toHaveLength(2);
+    for (const s of strings) {
+      const tokens = s.split(/[\s`{$]+/);
+      expectFocusRingInset(tokens, 'a group tab');
+      expect(tokens).toContain('rounded-t-btn');
+      expect(tokens).toContain('focus-visible:rounded-b-sm');
+      expect(tokens.filter((t) => /^rounded-b/.test(t)), 'a resting bottom radius').toEqual([]);
+    }
   });
 });
