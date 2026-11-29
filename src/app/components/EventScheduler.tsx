@@ -1081,8 +1081,16 @@ export default function EventScheduler({
         // gridcells are keyboard-focusable with only the UA default outline.
         // `focus:outline-hidden` is deliberate and allowed;
         // src/app/focusAndMotionTreatment.test.ts ("is DELIBERATELY still allowed and is NOT a defect") says in its own words not to "fix" it to `outline-none`.
+        // DECISION Phase 89.6-46 (ring-scheduler-1): G4, the shared inset ring (focus-ring-inset), and G1 a 4px
+        // corner while focused only (focus-visible:rounded-sm) OVER the outset ring its container cuts and a square
+        // corner — measured radius 0 on D21, D21-readonly, D21-scheduler and D22 in every census cell, and the ring
+        // cut 3px on the right by the grid's own scroll box (div.overflow-auto.pb-2.scroll-p-2, which the cell
+        // fills at phone width) at 375 x 667, 320 x 568 / 200% and the 215 zoom (owner pick O-1 B, 2026-11-22;
+        // rule 10). Focus-only, because the cell's wash shows its square shape at rest. The committed selection
+        // block below steps in while the cell holds keyboard focus, or its fill would cover this ring. Changing
+        // this is a decision, not a cleanup.
         className:
-          'focus:outline-hidden focus-visible:focus-ring',
+          'focus:outline-hidden focus-visible:focus-ring-inset focus-visible:rounded-sm',
         // `position: relative` is load-bearing, not styling: the count badge and the selection
         // block are absolutely positioned against this cell.
         style: { position: 'relative', ...(backgroundColor ? { backgroundColor } : {}) },
@@ -1097,11 +1105,16 @@ export default function EventScheduler({
                    selection is a different state with the opposite need: it is the user's
                    confirmation of the time they chose, and it is exactly what the outgoing
                    `eventPropGetter` rendered for the `selected` pseudo-event. Merging the two
-                   treatments is a regression, not compliance. */
+                   treatments is a regression, not compliance.
+                   DECISION Phase 89.6-46 (ring-scheduler-2): while its cell holds keyboard focus the block steps 4px in
+                   ([:focus-visible>&]:inset-1), OVER leaving it at inset-0: the cell's inset ring is a box-shadow on the
+                   cell, and this filled child paints over it, so a focused selected cell would show no ring at all
+                   (WCAG 2.4.7). At rest and under a pointer nothing changes. Changing this is a decision, not a
+                   cleanup. */
                 <div
                   aria-hidden="true"
                   data-testid="scheduler-selected-block"
-                  className="absolute inset-0 rounded-xs"
+                  className="absolute inset-0 rounded-xs [:focus-visible>&]:inset-1"
                   style={{ backgroundColor: 'var(--color-btn-primary-bg)', zIndex: 0 }}
                 />
               )}

@@ -1436,7 +1436,6 @@ test.describe('89.6-31 ring census rows', () => {
     const lines: string[] = [];
     const routed: string[] = [];
 
-    // DECISION Phase 89.6-31 (BP-5-grid): a Tab stop inside the calendar's week grid (the shared heatmap grid, src/app/components/heatmap/WeekGrid.tsx) is read and printed as routed to plan 89.6-45, and is not asserted here, OVER failing this test on it: its cell fills the grid's own scroll box, so the fix is rule 10's G4 (the ring drawn inside) at a shared grid this plan does not own, not BP-5's scroll padding, which that box already has. Measured: the focused cell's ring passes the box's right edge by 3px at 375 x 667 / 100% and at 320 x 568 / 200%. Changing this is a decision, not a cleanup.
     // Geometry only, so one theme (the project's own, dark). Every stop of the dialog's Tab order,
     // from the first control after the header close round to the close again, is read where the
     // browser's own focus scroll left it.
@@ -1460,18 +1459,13 @@ test.describe('89.6-31 ring census rows', () => {
         stops += 1;
         await settleFocusTransitions(focused);
         const stop = await focused.evaluate((el) => {
-          const inGrid = el.closest('[role="grid"]') !== null;
           const cs = getComputedStyle(el);
           const reach = cs.outlineStyle === 'none' ? 0 : Math.max(0, (parseFloat(cs.outlineOffset) || 0) + (parseFloat(cs.outlineWidth) || 0));
           const name = el.getAttribute('aria-label') ?? el.getAttribute('placeholder') ?? (el.textContent ?? '').trim();
-          return { reach, inGrid, what: `${el.tagName.toLowerCase()} "${name.replace(/\s+/g, ' ').slice(0, 30)}"` };
+          return { reach, what: `${el.tagName.toLowerCase()} "${name.replace(/\s+/g, ' ').slice(0, 30)}"` };
         });
         const clip = await readRingClip(focused, stop.reach);
         if (!clip) continue;
-        if (stop.inGrid) {
-          routed.push(`${at}: week grid cell cut by its scroll box (${JSON.stringify(clip.over)}), routed to 89.6-45`);
-          continue;
-        }
         // A cut deeper than the ring's own reach means the control's BOX is partly outside its scroll
         // window: the browser's focus scroll left it there (a text field is scrolled to its caret,
         // not to its box). That is a scroll position, not a ring cut by a container: when one more

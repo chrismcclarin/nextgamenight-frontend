@@ -62,7 +62,7 @@ import { render, screen, cleanup, fireEvent, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 import { addDays, format, startOfDay, startOfWeek } from 'date-fns';
-import { expectFocusRing } from '@/test-utils/focusRingAssert';
+import { expectFocusRingInset } from '@/test-utils/focusRingAssert';
 
 // Synthetic identity only (threat T-88.1-02): no real user data in fixtures. The component
 // reads `selfUuid` to mark self-conflicts in the per-slot tooltip; mocked so the suite needs
@@ -1883,9 +1883,12 @@ describe('EventScheduler — assistive-tech affordances on the grid (88.1-21, 88
     // shipped precedent, itself a heatmap grid cell (the string left that file with the 88.6
     // convergence, FE commit `ef216d1`). `focus:outline-hidden` is DELIBERATE and allowed
     // (focusAndMotionTreatment.test.ts:21-24, `DELIBERATELY still allowed`); do not "fix" it to outline-none.
+    // AMENDED Phase 89.6-46 (ring-scheduler-1): the cell's ring is now the inset form with a focus-only 4px
+    // corner (the outset ring was cut 3px by the grid's own scroll box); see the marker in EventScheduler.tsx.
     const cell = screen.getAllByRole('gridcell')[0];
     expect(cell.className).toContain('focus:outline-hidden');
-    expectFocusRing(cell, 'the first gridcell');
+    expectFocusRingInset(cell, 'the first gridcell');
+    expect(cell.className).toContain('focus-visible:rounded-sm');
   });
 });
 
