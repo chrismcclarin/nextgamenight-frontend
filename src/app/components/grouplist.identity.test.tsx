@@ -632,8 +632,17 @@ describe('X6 (88.9-60): a home card whose picture fails to load', () => {
 
   const mountCard = async (image: string | null) => {
     getUserGroups().mockResolvedValueOnce([{ ...crew('g-x6', NAME), color_preset: 'blue', background_image_url: image }]);
-    const view = render(<GroupList {...listProps} />);
-    await screen.findByRole('button', { name: NAME });
+    // DECISION Phase 89.6-46 (D59 item c, X6 flake): mount inside an async act, chosen OVER waiting
+    // with findByRole (and OVER a retry, a longer timeout or a waitFor on the probe list). The probe
+    // starts in a passive effect (src/lib/hooks/useBgImageFailed.ts ("drain();")). findByRole ran
+    // the fetch-driven update outside act, so that effect went to the real scheduler, which yields
+    // after a long commit, and findByRole could return first: the probe list read empty (CI run
+    // 46182406526). Inside act the update and its effects flush before act returns, every time.
+    let view!: ReturnType<typeof render>;
+    await act(async () => {
+      view = render(<GroupList {...listProps} />);
+    });
+    screen.getByRole('button', { name: NAME });
     return view;
   };
   const cardHtml = () => {
