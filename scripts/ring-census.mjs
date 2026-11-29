@@ -875,6 +875,33 @@ function selfTest() {
   // and does not end in whitespace.
   const partial = extractRows([file('src/app/partial.js', 'const p = `focus-visible:focus-ring a b${x}c d ${y} e f${z}g h`;')], variants);
   check('(xvi) e: partial tokens are dropped from the fixed tokens', partial.rows.get('src/app/partial.js|ring|dynamic#1')?.fixedTokens, ['a', 'd', 'e', 'focus-visible:focus-ring', 'h']);
+
+  // (xvii) the checkbox ring's pixel read (Phase 89.6-49): each checkbox stop with a reading prints
+  // one checkbox-ring: line, once per stop for the first cell that read it, masked like every line;
+  // a reading under 3:1 carries a ratio failure, which prints a red: line for the credited row.
+  const ringStop = (best, failures) => stop(1, { tag: 'input', type: 'checkbox', kind: 'checkbox', id: 'agree', checkboxRing: { best, ground: '#ffffff', tones: ['#101010'] }, failures });
+  const lowRing = joinResults(list, [
+    {
+      id: 'R17',
+      ms: 1000,
+      cells: [
+        { cell: '320x568-dark-200', walk: 'enumerated', stops: [ringStop(2.1, [{ rule: 'ratio', message: 'checkbox ring, pixel read: best 2.1 against #ffffff' }])] },
+        { cell: '320x568-light-200', walk: 'enumerated', stops: [ringStop(2.1, [{ rule: 'ratio', message: 'checkbox ring, pixel read: best 2.1 against #ffffff' }])] },
+      ],
+    },
+  ]);
+  check(
+    '(xvii) a: a ring under 3:1 prints one checkbox-ring: line and its red: lines for the credited row',
+    [linesOf(lowRing.lines, 'checkbox-ring:'), linesOf(lowRing.lines, 'red:')],
+    [
+      ['checkbox-ring: R17#1@320x568-dark-200 best 2.1 ground #ffffff'],
+      ['red: src/app/a.js|checkbox|agree ratio 320x568-dark-200', 'red: src/app/a.js|checkbox|agree ratio 320x568-light-200'],
+    ],
+  );
+  const highRing = joinResults(list, surfaceOf([ringStop(4.5, [])]));
+  check('(xvii) b: a ring at 4.5:1 prints its checkbox-ring: line and no red: line', [linesOf(highRing.lines, 'checkbox-ring:'), linesOf(highRing.lines, 'red:')], [['checkbox-ring: R17#1@320x568-dark-200 best 4.5 ground #ffffff'], []]);
+  const maskedRing = joinResults(list, surfaceOf([stop(1, { tag: 'input', type: 'checkbox', kind: 'checkbox', id: 'agree', checkboxRing: { best: 3.2, ground: 'a@b.co', tones: [] }, failures: [] })]));
+  check('(xvii) c: the line is masked like every line', linesOf(maskedRing.lines, 'checkbox-ring:'), ['checkbox-ring: R17#1@320x568-dark-200 best 3.2 ground [masked]']);
   // (i) two files with a static Cancel Button and one Cancel stop.
   const cancels = extractRows([file('src/app/c1.js', 'export const A = () => <Button>Cancel</Button>;'), file('src/app/c2.js', 'export const B = () => <Button>Cancel</Button>;')], variants);
   const cancelStops = surfaceOf([stop(1, { classes: ['btn', 'btn-primary'], text: 'Cancel' })]);
