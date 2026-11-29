@@ -1546,10 +1546,14 @@ function CreateEvent({ resultInView = true, group_id, modal, modaltoggle, onEven
                 </span>
               </span>
               {!hideVisualCalendar && (
+                /* DECISION Phase 89.6-46 (ring-create-1): G1 rounded-sm and G2 side room paid back by a negative margin
+                   OVER a square ring tight on the words — measured radius 0 on D21-readonly in every census cell and ink
+                   to ring L2 R2 at 375 x 667 and 768 x 1024 / 200% (owner pick O-1 B, 2026-11-22; rule 10). Changing
+                   this is a decision, not a cleanup. */
                 <button
                   type="button"
                   onClick={() => setUseVisualCalendar(!useVisualCalendar)}
-                  className="text-sm text-content-link hover:text-content-link-hover active:opacity-75 underline focus:outline-hidden focus-visible:focus-ring min-h-11"
+                  className="text-sm text-content-link hover:text-content-link-hover active:opacity-75 underline focus:outline-hidden focus-visible:focus-ring min-h-11 rounded-sm px-1 -mx-1"
                 >
                   {useVisualCalendar ? 'Switch to Manual Entry' : 'Switch to Visual Calendar'}
                 </button>
@@ -1624,8 +1628,18 @@ function CreateEvent({ resultInView = true, group_id, modal, modaltoggle, onEven
                     onTouchEnd={!promptId ? swipeHandlers.onTouchEnd : undefined}
                     onTouchCancel={!promptId ? swipeHandlers.onTouchCancel : undefined}
                   >
+                    {/* DECISION Phase 89.6-46 (ring-create-2): in a narrow dialog (below the 12rem dialog switch, the
+                        one QuickSuggestions uses) the week row wraps and the week label and Today take the second
+                        line, centred, with Previous and Next kept at the two ends of the first, OVER the routed G4
+                        inset ring on the three buttons: the row ran out of the dialog, so their boxes, not only
+                        their rings, were past its window (measured at 320 x 568 / 200%: 390px of row in 220px,
+                        Today cut 45px and Next 4px; at the 215 zoom 200px in 139px, Next cut 4px; WCAG 1.4.10).
+                        The wrap is dialog-named, OVER a plain flex-wrap: at 320 x 568 normal text the row fits
+                        only because the label shrinks onto two lines, and a plain wrap moved Next to a second line
+                        there (measured). Above the switch nothing changes. Changing this is a decision, not a
+                        cleanup. */}
                     {!promptId && (
-                      <div className="flex items-center justify-between mb-2 gap-2">
+                      <div className="flex items-center justify-between mb-2 gap-2 @max-[12rem]/dialog:flex-wrap">
                         <button
                           type="button"
                           onClick={handlePrevWeek}
@@ -1635,7 +1649,7 @@ function CreateEvent({ resultInView = true, group_id, modal, modaltoggle, onEven
                         >
                           &lt;
                         </button>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 @max-[12rem]/dialog:order-last @max-[12rem]/dialog:basis-full @max-[12rem]/dialog:justify-center">
                           <span className="text-xs text-content-muted">
                             Week of {format(effectiveMondayForUI, 'EEE MMM d')}
                           </span>
