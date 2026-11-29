@@ -66,8 +66,7 @@
     "D23-loading|input w-16 min-h-11 text-center p-1": "89.6-46: house ring at src/app/components/BrowseMoreModal.js",
     "D23-loading|select p-2 border border-input rounded-btn": "89.6-46: house ring at src/app/components/BrowseMoreModal.js",
     "D23|input w-16 min-h-11 text-center p-1": "89.6-46: house ring at src/app/components/BrowseMoreModal.js",
-    "D23|select p-2 border border-input rounded-btn": "89.6-46: house ring at src/app/components/BrowseMoreModal.js",
-    "src/app/groupPlanning/page.js|ring|focus-visible:focus-ring focus:outline-hidden hover:text-content-link-hover text-content-link transition-colors": "89.6-46: G1 radius at src/app/groupPlanning/page.js; 89.6-46: G2 side room at src/app/groupPlanning/page.js"
+    "D23|select p-2 border border-input rounded-btn": "89.6-46: house ring at src/app/components/BrowseMoreModal.js"
   },
   "disambiguations": {
     "src/app/components/CalendarListView.js|ring|focus-visible:focus-ring-inset min-h-11 w-full": "D04#5@320x568-dark-200",

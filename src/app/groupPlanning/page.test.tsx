@@ -1557,3 +1557,12 @@ describe('planning page name, one source (88.9-52 R3)', () => {
     expect(count(src, '>Plan Game Session<'), 'a hand-typed crumb or title').toBe(0);
   });
 });
+
+describe('the planning breadcrumb ring (89.6-46)', () => {
+  it('both crumb links take the breadcrumb form: rounded house ring with side room paid back by a negative margin on every line (89.6-46 ring pin)', () => {
+    const src = readFileSync(resolvePath(__dirname, 'page.js'), 'utf8');
+    const crumb = 'className="rounded-sm px-1 -mx-1 box-decoration-clone text-content-link hover:text-content-link-hover transition-colors focus:outline-hidden focus-visible:focus-ring"';
+    expect(src.split(crumb).length - 1, 'the Home and group crumb links').toBe(2);
+    expectFocusRing(crumb, 'a crumb link');
+  });
+});

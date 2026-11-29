@@ -747,15 +747,16 @@ export default function GroupPlanningPage() {
                 spans OVER an ol and li (what a screen reader hears stays byte-identical; spoken
                 output is Phase 89.8's, SPEC A7); each separator's left margin is the block's 0.5rem
                 column gap, so normal text is pixel-identical. The reasoning is the amendment above. */}
+            {/* DECISION Phase 89.6-46 (ring-planning-1): G2 side room paid back by a negative margin, with G1 rounded-sm, on both crumb links (rounded-sm px-1 -mx-1, the breadcrumb form of src/app/groupHomePage/page.js ("rounded-sm px-1 -mx-1 text-content-link"), Profile and the game page, plus box-decoration-clone so a group name that wraps keeps its side room on every line, as the goodbye link does) OVER a ring tight on the words — measured radius 0, ink to ring 2px left and right, every census cell on R08 and R08-empty; without the clone the wrapped Weekend Warriors crumb still read ink to ring 2px at 320 x 568 / 200% (owner pick O-1 B, 2026-11-22; rule 10). Changing this is a decision, not a cleanup. */}
             <nav aria-label="Breadcrumb" className="mb-4 text-sm bg-surface-elevated px-edge-card py-2 rounded-lg inline-block max-w-full wrap-break-word min-w-0">
                 <div className="bb-crumbs">
                     <span>
-                        <Link href="/" className="text-content-link hover:text-content-link-hover transition-colors focus:outline-hidden focus-visible:focus-ring">Home</Link>
+                        <Link href="/" className="rounded-sm px-1 -mx-1 box-decoration-clone text-content-link hover:text-content-link-hover transition-colors focus:outline-hidden focus-visible:focus-ring">Home</Link>
                     </span>
                     {group && (
                         <span>
                             <span aria-hidden="true" className="text-content-muted mr-2">{'>'}</span>
-                            <Link href={`/groupHomePage?id=${groupId}`} className="text-content-link hover:text-content-link-hover transition-colors focus:outline-hidden focus-visible:focus-ring">
+                            <Link href={`/groupHomePage?id=${groupId}`} className="rounded-sm px-1 -mx-1 box-decoration-clone text-content-link hover:text-content-link-hover transition-colors focus:outline-hidden focus-visible:focus-ring">
                                 {group.name}
                             </Link>
                         </span>
