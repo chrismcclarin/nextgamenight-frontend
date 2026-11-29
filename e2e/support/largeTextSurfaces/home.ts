@@ -21,7 +21,7 @@ import type { SurfaceRow, SweepCell } from './index';
 // The browser calls the same-origin BFF, so the reads are /api/groups/user/<uuid> (the list's own
 // read and the page's parallel one) and /api/events/user/<uuid> (the upcoming card's read and the
 // calendar's), the matchers of e2e/home-group-list-refresh.spec.ts ("url.pathname.includes('/events/user/')").
-const isGroupsRead = (url: URL): boolean => url.pathname.includes('/groups/user/');
+export const isGroupsRead = (url: URL): boolean => url.pathname.includes('/groups/user/');
 const isEventsRead = (url: URL): boolean => url.pathname.includes('/events/user/');
 const DIE = '\u{1F3B2}';
 

@@ -781,7 +781,7 @@ jobs:
           set +e
           PLAYWRIGHT_JSON_OUTPUT_FILE=playwright-results-ring-census.json npx playwright test --project=journeys --no-deps --output=test-results/ring-census e2e/ring-census.spec.ts
           pw=$?
-          node scripts/gate-c-executed-floor.mjs playwright-results-ring-census.json --spec e2e/ring-census.spec.ts --project journeys --floor 165
+          node scripts/gate-c-executed-floor.mjs playwright-results-ring-census.json --spec e2e/ring-census.spec.ts --project journeys --floor 169
           fl=$?
           set -e
           node scripts/ring-census.mjs --join --results test-results/ring-census/results --close

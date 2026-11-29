@@ -38,8 +38,10 @@ import { BROWSE_GAMES, isSuggestionsRead } from './support/largeTextSurfaces/bro
 import { groupPage } from './support/largeTextSurfaces/dialogs';
 import { INVITE_LINK } from './support/largeTextSurfaces/friends';
 import { groupId } from './support/largeTextSurfaces/group';
+import { isGroupsRead } from './support/largeTextSurfaces/home';
 import { isMagicValidate, isRsvpRespond, LINK_TOKEN, RSVP_PATH, signedOut } from './support/largeTextSurfaces/links';
 import { openMembers, withLongMember } from './support/largeTextSurfaces/members';
+import { stageNight } from './support/largeTextSurfaces/night';
 import { reachRecurring } from './support/largeTextSurfaces/profileA';
 import { QR_FIXTURE_URL } from './support/largeTextSurfaces/qr';
 import { routeMemberRoster } from './support/memberRoster';
@@ -262,6 +264,13 @@ const CENSUS_PLAYER_COUNT = '9';
 const browseOrder = new WeakMap<Page, { empty: boolean }>();
 // S12's roster route, once per page (a page's routes outlive its navigations).
 const pendingViewer = new WeakSet<Page>();
+// S21: a closed ballot tied between two options (the fields BallotSection.js reads), once per page.
+const tieRouted = new WeakSet<Page>();
+const TIED_OPTIONS = [
+  { id: '89649000-0000-4000-8000-0000000000b1', game_id: null, game_name: 'Census Tie Azul' },
+  { id: '89649000-0000-4000-8000-0000000000b2', game_id: null, game_name: 'Census Tie Brass' },
+];
+const TIED_BALLOT = { ballot_status: 'closed', rsvp_deadline: null, winner: null, needs_tie_break: true, needs_fallback_pick: false, options: TIED_OPTIONS, tied_options: TIED_OPTIONS };
 // Friends: the person a search finds (S23) and one received request (S24); placeholder names, no address.
 const CENSUS_STRANGER = { id: '89649000-0000-4000-8000-0000000000f3', username: 'Census Stranger' };
 const CENSUS_REQUEST = { id: 'e2e-census-request-1', Requester: { id: '89649000-0000-4000-8000-0000000000f4', username: 'Census Requester' } };
@@ -1038,6 +1047,81 @@ const CENSUS_STATES: readonly CensusState[] = [
     },
   },
 
+  // ---- Plan 89.6-49 commit D: errors and the rest ----
+  // Row 7: the night page's ballot closed in a tie, seen by an organizer (stageNight makes every
+  // member an owner): src/app/components/BallotSection.js ("if (needs_tie_break && isOrganizer) {")
+  // stageNight is registered first, then this state's ballot route, so the newer route answers the
+  // ballot read; R05-event's reach then finds stageNight already registered. No pick is pressed.
+  {
+    id: 'S21-ballot-tie',
+    surface: 'R05-event',
+    reach: async (page) => {
+      if (!tieRouted.has(page)) {
+        tieRouted.add(page);
+        await stageNight(page);
+        await page.route(
+          (url) => /^\/api\/ballot\/[^/]+$/.test(url.pathname),
+          async (route) => {
+            if (route.request().method() !== 'GET') {
+              await route.fallback();
+              return;
+            }
+            const eventId = new URL(route.request().url()).pathname.split('/').pop();
+            await route.fulfill({ json: { ...TIED_BALLOT, event_id: eventId } });
+          },
+        );
+      }
+      await reachOf('R05-event')(page);
+      const main = page.getByRole('main');
+      await main.getByRole('button', { name: TIED_BALLOT.tied_options[0].game_name }).waitFor({ state: 'visible', timeout: 15_000 });
+      const root = main.getByRole('heading', { level: 3, name: 'Game Vote', exact: true }).locator('xpath=../..');
+      await settleAnimations(root);
+      return { root };
+    },
+  },
+  // Row 35: the game page with no ids: src/app/gameDetail/page.js ("if (!game_id && !event_id) {")
+  {
+    id: 'S22-no-game',
+    surface: 'R05-game',
+    reach: async (page) => {
+      await page.goto('/gameDetail');
+      const line = page.getByText('No game selected', { exact: true });
+      await line.waitFor({ state: 'visible', timeout: 15_000 });
+      const root = line.locator('xpath=..');
+      await settleAnimations(root);
+      return { root };
+    },
+  },
+  // Row 68: Friends when the session read fails (500), so the page shows its session error with
+  // Reload page (never pressed): src/app/friends/page.js ("if (signIn.sessionError) {")
+  {
+    id: 'S32-session-error',
+    surface: 'R04',
+    reach: async (page) => {
+      await routeWrite(page, (url) => url.pathname === '/api/auth/me', 'GET', 500, { error: 'large-text census: the session read failed' });
+      await page.goto('/friends');
+      const root = page.getByRole('alert').filter({ has: page.getByRole('heading', { level: 1, name: "Couldn't load your friends", exact: true }) });
+      await root.getByRole('button', { name: 'Reload page', exact: true }).waitFor({ state: 'visible', timeout: 15_000 });
+      await settleAnimations(root);
+      return { root };
+    },
+  },
+  // Row 67 (D62 ruling 4, last attempt, one candidate): Home with the groups read answered as an
+  // object instead of a list, so the group list throws while rendering and the app's error
+  // boundary shows ErrorFallback with Try again (src/app/error.tsx passes onRetry; only the
+  // boundaries do). Neither Try again nor Reload page is pressed.
+  {
+    id: 'CL5-render-error',
+    surface: 'R01',
+    reach: async (page) => {
+      await routeWrite(page, isGroupsRead, 'GET', 200, { census: 'an object where a list belongs' });
+      await page.goto('/');
+      const root = page.getByRole('alert').filter({ has: page.getByRole('heading', { level: 1, name: 'Something went wrong', exact: true }) });
+      await root.getByRole('button', { name: 'Try again', exact: true }).waitFor({ state: 'visible', timeout: 15_000 });
+      await settleAnimations(root);
+      return { root };
+    },
+  },
 ];
 
 /** Each state as a row of its own: the borrowed sweep row with the state's id, reach, cells, answers and targets. */
