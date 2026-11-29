@@ -434,6 +434,24 @@ describe('CalendarListView — two folding sections on every arm (88.9-61, X25a 
     }
   });
 
+  // 89.6-46 (ring-calendar-2): the census measured every event row's outset ring cut 4px on the left
+  // (the list region scrolls and has no left padding) and 4px at the bottom for a row at the region's
+  // bottom edge (D04 at 375 x 667 / 100%, 768 x 1024 / 200% and the 215 page zoom). The row now draws
+  // the inset ring, which needs no room outside it.
+  it('every event row draws the inset house ring, never the outset one (89.6-46 ring pin)', () => {
+    for (const arm of ARMS) {
+      renderArm(arm);
+      const rows = Array.from(document.querySelectorAll('div[role="button"]')) as HTMLElement[];
+      expect(rows.length, `${arm}: the event rows`).toBeGreaterThan(0);
+      for (const row of rows) {
+        const tokens = row.className.split(/\s+/);
+        expectFocusRingInset(tokens, `${arm}: an event row`);
+        expect(tokens, `${arm}: an event row keeps no outset ring`).not.toContain('focus-visible:focus-ring');
+      }
+      cleanup();
+    }
+  });
+
   // 88.9-52 (A-17): the picture-load probe is called once per list, as its contract asks, not once
   // per row: three picture rows subscribe one store listener, and none is left after unmount.
   it('A-17 (88.9-52): three picture rows share one picture-load probe on every arm', () => {

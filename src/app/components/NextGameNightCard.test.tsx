@@ -94,6 +94,7 @@ import { logger } from '@/lib/logger';
 
 import NextGameNightCard, { NextGameNightCard as Named } from './NextGameNightCard';
 import { statusConfig } from './rsvpStatusConfig';
+import { expectFocusRing, expectFocusRingInset } from '@/test-utils/focusRingAssert';
 
 type Mock = ReturnType<typeof vi.fn>;
 
@@ -861,5 +862,29 @@ describe('S4w-raw (89.6-47): the hero RSVP holds its size while saving', () => {
     await waitFor(() => expect(yesButton().querySelector('[data-slot="spinner"]')).toBeNull(), { timeout: SPINNER_MIN_MS + 1500 });
     expect(yesButton(), 'the same node after the hold').toBe(pressed);
     for (const token of BUSY_HELD_CLASSES.split(' ')) expect(tokens(pressed), `after the hold the button no longer carries ${token}`).not.toContain(token);
+  });
+});
+
+// 89.6-46 (ring-hero-1, ring-hero-2): the ring census read the hero's navigate button with a square
+// ring corner and its words 2px from the ring (G1, G2), and the RSVP pair's joined inner corners
+// square (G1), in every census cell of the phone Calendar sheet (D04).
+describe('NextGameNightCard — the focus ring shape (89.6-46)', () => {
+  it('the hero rounds its ring and keeps 4px of padding beside its words, paid back by a negative margin; the RSVP pair rounds its joined corners only while focused (89.6-46 ring pin)', () => {
+    renderCard();
+    const tokensOf = (el: Element) => (el.getAttribute('class') ?? '').split(/\s+/).filter(Boolean);
+    const hero = tokensOf(screen.getByRole('button', { name: /^Next game night/ }));
+    expectFocusRing(hero, 'the hero navigate button');
+    expect(hero, 'the hero: G1 corner and the G2 house form, 8px wider than its row and pulled back 4px each side').toEqual(
+      expect.arrayContaining(['rounded-sm', 'px-1', '-mx-1', 'w-[calc(100%+0.5rem)]'])
+    );
+    expect(hero, 'the hero no longer carries w-full (twMerge keeps the calc width)').not.toContain('w-full');
+    const yes = tokensOf(yesButton());
+    const no = tokensOf(noButton());
+    for (const t of [yes, no]) expectFocusRingInset(t, 'an RSVP button');
+    for (const t of [yes, no]) {
+      expect(t, 'the outer corners still follow the group').toEqual(expect.arrayContaining(['first:rounded-l-[inherit]', 'last:rounded-r-[inherit]']));
+      expect(t, 'the joined corners round only while focused').toEqual(expect.arrayContaining(['first:focus-visible:rounded-r-sm', 'last:focus-visible:rounded-l-sm']));
+      expect(t, 'no resting corner change on the joint').not.toEqual(expect.arrayContaining(['rounded-sm']));
+    }
   });
 });

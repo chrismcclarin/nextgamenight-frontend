@@ -370,13 +370,22 @@ const NextGameNightCard = React.forwardRef<HTMLDivElement, NextGameNightCardProp
           No `prefers-reduced-motion` override here on purpose — the global contract at
           src/app/globals.css ("@media (prefers-reduced-motion: reduce) {") already caps every transition, and
           `DECISION Phase 88-28 Req 4` says not to duplicate it per component.
+
+          DECISION Phase 89.6-46 (ring-hero-1): G1 rounded-sm OVER a square ring, and G2 side room paid
+          back by a negative margin OVER a ring tight on the words: px-1 with -mx-1, and the width is
+          calc(100% + 0.5rem) because a block w-full button keeps 100% under a negative margin (its
+          content box would shrink 8px and rewrap the words). The hero has no resting box or hover
+          ground, so the 8px wider button shows nothing at rest; identity read at 375 x 667 light and
+          dark: content box, parent and next sibling unchanged, border box x - 4 and width + 8 —
+          measured radius 0, ink to ring left 2, every census cell of D04 (owner pick O-1 B,
+          2026-11-22; rule 10). Changing this is a decision, not a cleanup.
         */}
         <button
           type="button"
           aria-label={navigateLabel}
           onClick={() => onEventClick(event)}
           className={cn(
-            'block w-full min-h-11 text-left active:opacity-75',
+            'block w-[calc(100%+0.5rem)] -mx-1 px-1 rounded-sm min-h-11 text-left active:opacity-75',
             'focus:outline-hidden focus-visible:focus-ring'
           )}
         >
@@ -522,6 +531,13 @@ const NextGameNightCard = React.forwardRef<HTMLDivElement, NextGameNightCardProp
                     // and the clip shaves the selected 2px border off exactly at the
                     // corner arcs (owner UAT finding, 2026-09-01).
                     'first:rounded-l-[inherit] last:rounded-r-[inherit]',
+                    // DECISION Phase 89.6-46 (ring-hero-2): G1 rounded-sm OVER a square ring on the joined
+                    // inner corners, only while that button holds keyboard focus (first:focus-visible:rounded-r-sm,
+                    // last:focus-visible:rounded-l-sm) OVER a resting radius, which would notch the joint at
+                    // rest; the same focus-only form as src/components/ui/SegmentedToggle.tsx ("DECISION Phase 89.6-46 (ring-segmented-1)")
+                    // — measured radius 0 on the inner corners, clippedBy none, every census cell of D04
+                    // (owner pick O-1 B, 2026-11-22; rule 10). Changing this is a decision, not a cleanup.
+                    'first:focus-visible:rounded-r-sm last:focus-visible:rounded-l-sm',
                     'focus:outline-hidden focus-visible:focus-ring-inset',
                     /*
                       DECISION Phase 88.5 (SPEC Req 4): the 2px selected ring is reserved

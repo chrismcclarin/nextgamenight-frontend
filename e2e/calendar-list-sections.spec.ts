@@ -304,6 +304,9 @@ async function readFocus(page: Page): Promise<FocusRead> {
 }
 
 // The ring is 2px wide and, on a row, sits 2px outside it: 4px above the row's top edge.
+// AMENDED Phase 89.6-46 (ring-calendar-2): a row now draws the inset ring, inside its own box
+// (src/app/components/CalendarListView.js ("DECISION Phase 89.6-46 (ring-calendar-2)")); the 4px
+// clearance is kept as the stricter floor: it still holds, and a row ring moved back outside needs it.
 const RING_REACH_PX = 4;
 
 // THE WALK (WCAG 2.4.11). From the Upcoming header, Tab to the last upcoming row, then Shift+Tab

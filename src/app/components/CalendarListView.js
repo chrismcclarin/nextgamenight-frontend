@@ -1397,7 +1397,17 @@ const EventRow = forwardRef(function EventRow(
          enabled-hover variant exists to withhold the lift from a GATED CONTROL, and there is no
          control here to gate. REJECTED: leaving the alias in place for visual continuity.
          Re-spelling it back to `shadow-md` is a decision, not a cleanup. */
-      className={`p-edge-card sm:p-edge-page ${guest ? (hasBgImage ? GUEST_PICTURE_ROW_EDGE : GUEST_ROW_EDGE) : 'border border-line'} rounded-lg transition-all hover:shadow-theme-md cursor-pointer focus:outline-hidden focus-visible:focus-ring ${tinted && !statusTag ? 'bg-[var(--group-ground-light)] dark:bg-[var(--group-ground)]' : 'bg-surface-card'}`}
+      /* DECISION Phase 89.6-46 (ring-calendar-2): G4 focus-ring-inset OVER the outset ring its
+         container cuts — the list region scrolls (overflow-y-auto clips both axes) and has no left
+         padding, so a row flush with its left edge lost 4px of the outset ring there, and a row at
+         its bottom edge lost 4px at the bottom; the ring drawn inside the row needs no room. Chosen
+         OVER left padding on the region (it would move every row 4px) and OVER bottom scroll padding
+         (the inset ring alone clears the bottom 4px; measured, so scroll-pb-2 was not added) —
+         measured cut left 4 and bottom 4, clippedBy the list region (the sheet body at the 215 page
+         zoom, where the body is the one scroll), 375 x 667 / 100% light and dark, 768 x 1024 / 200%
+         and the 215 page zoom (owner pick O-1 B, 2026-11-22; rule 10). Changing this is a decision,
+         not a cleanup. */
+      className={`p-edge-card sm:p-edge-page ${guest ? (hasBgImage ? GUEST_PICTURE_ROW_EDGE : GUEST_ROW_EDGE) : 'border border-line'} rounded-lg transition-all hover:shadow-theme-md cursor-pointer focus:outline-hidden focus-visible:focus-ring-inset ${tinted && !statusTag ? 'bg-[var(--group-ground-light)] dark:bg-[var(--group-ground)]' : 'bg-surface-card'}`}
       style={{
         ...(tinted && {
           '--group-ground': ground,
