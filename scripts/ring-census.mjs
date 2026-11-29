@@ -37,6 +37,8 @@
 //   (1) ring: the ring rows whose key tokens are all in the stop's class list (the ring host's
 //       class list for the peer form), kept only when maximal (a key that is a strict subset of
 //       another candidate's key is dropped). One row left: credited. More: ambiguous, none credited.
+//       (Phase 89.6-45 D62: a candidate's key is judged together with the literals written beside it
+//       in the same cn() call or array that are wholly on the stop; see the AMENDED note in the join.)
 //   (2) button: the static Button rows whose key is the stop's accessible name and whose
 //       narrowing tokens are all in the stop's class list. One row: credited. More: ambiguous.
 //   (3) checkbox: the checkbox rows whose key is the stop's aria-label, id or name.
@@ -169,6 +171,22 @@ export function readButtonVariants(source) {
 }
 
 /**
+ * The other static class literals written beside a ring literal in the same call (cn('a', 'b'),
+ * cva([...])) or the same array: each as its token list. The join counts them toward the row when
+ * every token of one of them is on the stop (see the maximal-key rule in joinResults).
+ */
+function siblingLiterals(node) {
+  const parent = node.parent;
+  let around = [];
+  if (parent && ts.isCallExpression(parent) && parent.arguments.includes(node)) around = parent.arguments;
+  else if (parent && ts.isArrayLiteralExpression(parent)) around = parent.elements;
+  return around
+    .filter((other) => other !== node && (ts.isStringLiteral(other) || ts.isNoSubstitutionTemplateLiteral(other)))
+    .map((other) => [...new Set(tokensOf(other.text))])
+    .filter((tokens) => tokens.length > 0);
+}
+
+/**
  * The rows of one set of files. files: [{ path, text }] (path relative to the repo root, with
  * forward slashes). Returns { rows: Map(id -> row), dynamic: Map(path -> count) }.
  */
@@ -190,7 +208,10 @@ export function extractRows(files, buttonVariants) {
         if (holdsRingToken(node.text)) {
           const key = [...new Set(tokensOf(node.text))].sort();
           const id = `${file}|ring|${key.join(' ')}`;
-          if (!rows.has(id)) rows.set(id, { id, path: file, kind: 'ring', key });
+          const siblings = siblingLiterals(node);
+          const before = rows.get(id);
+          if (!before) rows.set(id, { id, path: file, kind: 'ring', key, siblings });
+          else for (const literal of siblings) if (!before.siblings.some((other) => other.join(' ') === literal.join(' '))) before.siblings.push(literal);
         }
       } else if (ts.isTemplateExpression(node)) {
         const parts = [node.head.text, ...node.templateSpans.map((span) => span.literal.text)];
@@ -311,7 +332,7 @@ export function joinResults(list, rawSurfaces) {
   // Rule (6): the second mask, before anything is matched, printed or used as a key.
   const surfaces = rawSurfaces.map(maskDeep);
   const staticRows = [...list.rows.values()].filter((row) => !row.dynamic);
-  const ringRows = staticRows.filter((row) => row.kind === 'ring').map((row) => ({ row, key: row.key.map(mask) }));
+  const ringRows = staticRows.filter((row) => row.kind === 'ring').map((row) => ({ row, key: row.key.map(mask), siblings: (row.siblings ?? []).map((literal) => literal.map(mask)) }));
   const buttonRows = staticRows.filter((row) => row.kind === 'button').map((row) => ({ row, key: mask(row.key), narrowing: row.narrowing.map(mask) }));
   const checkboxRows = staticRows.filter((row) => row.kind === 'checkbox').map((row) => ({ row, key: mask(row.key) }));
 
@@ -321,6 +342,7 @@ export function joinResults(list, rawSurfaces) {
   const unmatched = new Map(); // line -> count
   const unreached = [];
   const walkLines = [];
+  const dateLines = [];
   const g2Skipped = [];
   const stopLines = new Map(); // "surface|label|rule" -> { cells, sample }
   let stopsMeasured = 0;
@@ -345,6 +367,11 @@ export function joinResults(list, rawSurfaces) {
       `surface: ${id} stops ${cells.map((cell) => (cell.stops ?? []).length).join(',') || 'none'} ms ${surface.ms ?? '?'}${cells.length > 0 ? ` walk ${cells.map((cell) => cell.walk ?? '?').join(',')}` : ''}${enumerated ? ` listed ${perCell('listed')} late ${perCell('late')} skipped ${perCell('skipped')}` : ''}`,
     );
     msTotal += Number(surface.ms) || 0;
+    // A date or time input keeps the focus across its inner fields (the Tab walk read the next field
+    // as a stop already seen): each one the walk measured is named, for the first cell that has any,
+    // so a reader can see it was read as ONE stop (Phase 89.6-45 D62).
+    const dated = cells.map((cell) => ({ cell: cell.cell, stops: (cell.stops ?? []).filter((s) => s.tag === 'input' && /^(date|time|datetime-local|month|week)$/.test(String(s.type ?? ''))) })).find((entry) => entry.stops.length > 0);
+    if (dated) dateLines.push(`date-inputs: ${id} ${dated.cell} ${dated.stops.map((s) => `#${s.n} ${s.type}`).join(', ')}`);
     for (const cell of cells) {
       if (cell.walk === 'walk-cap') red.set(`${id}|walk ${'walk-cap'} ${cell.cell}`, { id: `${id}|walk`, rule: 'walk-cap', cell: cell.cell });
       for (const stop of cell.stops ?? []) {
@@ -356,9 +383,22 @@ export function joinResults(list, rawSurfaces) {
         const credited = [];
 
         // (1) ring rows: every key token in the class list, maximal keys only.
-        let ringCandidates = ringRows.filter((candidate) => candidate.key.every((token) => classes.has(token)));
+        // AMENDED Phase 89.6-45 (D62, research Q3 finding 1): a candidate's tokens on this stop are
+        // its key PLUS every literal written beside it in the same cn() call or array whose tokens
+        // are all on the stop, and maximal is judged on those, OVER the key alone. On the key alone a
+        // row whose ring is one cn() argument lost to another file's longer literal: Input.tsx's
+        // one-token ring literal could never be credited (every input stop also holds the two-token
+        // key Button.tsx shares) and NextGameNightCard's button was credited to MemberChipStack.tsx.
+        // A literal counts only when it is wholly on the stop.
+        let ringCandidates = ringRows
+          .filter((candidate) => candidate.key.every((token) => classes.has(token)))
+          .map((candidate) => {
+            const tokens = new Set(candidate.key);
+            for (const literal of candidate.siblings) if (literal.every((token) => classes.has(token))) for (const token of literal) tokens.add(token);
+            return { ...candidate, tokens };
+          });
         ringCandidates = ringCandidates.filter(
-          (candidate) => !ringCandidates.some((other) => other !== candidate && other.key.length > candidate.key.length && candidate.key.every((token) => other.key.includes(token))),
+          (candidate) => !ringCandidates.some((other) => other !== candidate && other.tokens.size > candidate.tokens.size && [...candidate.tokens].every((token) => other.tokens.has(token))),
         );
         if (ringCandidates.length === 1) credited.push(ringCandidates[0].row.id);
         else if (ringCandidates.length > 1) ambiguous.push({ stop: name, kind: 'ring', ids: ringCandidates.map((candidate) => candidate.row.id), what: whatOf(stop) });
@@ -424,6 +464,7 @@ export function joinResults(list, rawSurfaces) {
     const where = surfacesHit.length > 8 ? `${surfacesHit.slice(0, 8).join(',')} +${surfacesHit.length - 8} more` : surfacesHit.join(',');
     lines.push(`stop: ${entry.id} ${entry.rule} | ${entry.count} stops on ${where} in ${entry.cells.size} cells | e.g. ${entry.first} ${entry.sample.tag} "${entry.label.slice(0, 40)}" | ${numbersOf(entry.sample)}`);
   }
+  lines.push(...dateLines);
   lines.push(...g2Skipped);
   lines.push(...unreached);
   for (const [line, count] of unmatched) lines.push(count > 1 ? `${line} (x${count})` : line);
@@ -674,6 +715,38 @@ function selfTest() {
   const nested = extractRows([file('src/app/bare.js', "const a = 'focus-visible:focus-ring';"), file('src/app/long.js', "const b = 'underline focus-visible:focus-ring';")], variants);
   const nestedJoin = joinResults(nested, surfaceOf([stop(1, { tag: 'a', classes: ['underline', 'focus-visible:focus-ring'], text: 'x' })]));
   check('(vii) a strict subset key is dropped', [nestedJoin.lines[0], [...nestedJoin.present]], ['rows present: 1 of 2', ['src/app/long.js|ring|focus-visible:focus-ring underline']]);
+  // (xi) the maximal-key rule with split cn() literals (D62, research Q3 finding 1). A row whose ring
+  // literal is ONE argument of a cn() call is not dropped for another file's longer literal when the
+  // stop also carries the row's other literals of that call. Input-shaped: the ring is its own
+  // one-token literal after a literal holding focus:outline-hidden; a Button-shaped base literal in
+  // another file holds the two tokens. The input stop is Input's, never Button's.
+  const inputFiles = [
+    file('src/components/ui/Input.tsx', "const controlClass = cn('block w-full p-2', 'focus:outline-hidden focus-visible:border-input', 'focus-visible:focus-ring');"),
+    file('src/components/ui/Btn.tsx', "const base = ['btn inline-flex', 'focus:outline-hidden focus-visible:focus-ring'].join(' ');"),
+  ];
+  const inputJoin = joinResults(
+    extractRows(inputFiles, variants),
+    surfaceOf([stop(1, { tag: 'input', classes: ['block', 'w-full', 'p-2', 'focus:outline-hidden', 'focus-visible:border-input', 'focus-visible:focus-ring'] })]),
+  );
+  check('(xi) an Input-shaped stop credits the Input ring row', [...inputJoin.present], ['src/components/ui/Input.tsx|ring|focus-visible:focus-ring']);
+  // (xii) NextGameNightCard-shaped: its ring literal is one cn() argument and the other holds
+  // active:opacity-75; a MemberChipStack-shaped literal in another file holds active:opacity-75 plus
+  // the ring. The card's stop is the card's.
+  const cardFiles = [
+    file('src/app/components/Card.tsx', "const C = () => <button className={cn('block w-full min-h-11 text-left active:opacity-75', 'focus:outline-hidden focus-visible:focus-ring')} />;"),
+    file('src/app/components/Chips.tsx', "const S = () => <span className={cn('inline-flex min-h-11 rounded-full', 'active:opacity-75 focus:outline-hidden focus-visible:focus-ring')} />;"),
+  ];
+  const cardJoin = joinResults(
+    extractRows(cardFiles, variants),
+    surfaceOf([stop(1, { classes: ['block', 'w-full', 'min-h-11', 'text-left', 'active:opacity-75', 'focus:outline-hidden', 'focus-visible:focus-ring'], text: 'Next game night' })]),
+  );
+  check('(xii) a card-shaped stop credits the card ring row, not the chip stack', [...cardJoin.present], ['src/app/components/Card.tsx|ring|focus-visible:focus-ring focus:outline-hidden']);
+  // The chip stack's own stop still credits the chip stack (the card's other literal is not on it).
+  const chipJoin = joinResults(
+    extractRows(cardFiles, variants),
+    surfaceOf([stop(1, { tag: 'span', classes: ['inline-flex', 'min-h-11', 'rounded-full', 'active:opacity-75', 'focus:outline-hidden', 'focus-visible:focus-ring'] })]),
+  );
+  check('(xii) a chip-stack stop still credits the chip stack', [...chipJoin.present], ['src/app/components/Chips.tsx|ring|active:opacity-75 focus-visible:focus-ring focus:outline-hidden']);
   // (i) two files with a static Cancel Button and one Cancel stop.
   const cancels = extractRows([file('src/app/c1.js', 'export const A = () => <Button>Cancel</Button>;'), file('src/app/c2.js', 'export const B = () => <Button>Cancel</Button>;')], variants);
   const cancelStops = surfaceOf([stop(1, { classes: ['btn', 'btn-primary'], text: 'Cancel' })]);
@@ -781,6 +854,9 @@ function selfTest() {
   // How each cell's walk ended is printed beside its stop count: a cell with no stops says why.
   const walked = joinResults(list, [{ id: 'D25', ms: 10, cells: [{ cell: '320x568-dark-200', walk: 'no-stops', stops: [] }, { cell: '375x667-dark-100', walk: 'left-scope', stops: FIXTURE_STOPS.slice(0, 1) }] }]);
   check('the surface line names how each walk ended', walked.lines.filter((line) => line.startsWith('surface:')), ['surface: D25 stops 0,1 ms 10 walk no-stops,left-scope']);
+  // Each date or time input the walk measured is named on a date-inputs: line (D62: read as one stop each).
+  const datedJoin = joinResults(list, [{ id: 'D22', ms: 1, cells: [{ cell: '320x568-dark-200', walk: 'enumerated', listed: 2, late: 0, skipped: [], stops: [stop(1, { tag: 'input', type: 'text' }), stop(2, { tag: 'input', type: 'datetime-local' })] }] }]);
+  check('a date or time input is named on a date-inputs: line', linesOf(datedJoin.lines, 'date-inputs:'), ['date-inputs: D22 320x568-dark-200 #2 datetime-local']);
   // The enumerating walk (D62): each cell also says how many elements it listed, how many rendered late and how many gave no stop.
   const enumeratedWalk = joinResults(list, [
     { id: 'R16-specific', ms: 10, cells: [{ cell: '320x568-dark-200', walk: 'enumerated', listed: 9, late: 1, skipped: ['div[tablist] returned'], stops: FIXTURE_STOPS.slice(0, 1) }, { cell: '375x667-dark-100', walk: 'closed', listed: 3, late: 0, skipped: [], stops: [] }] },
