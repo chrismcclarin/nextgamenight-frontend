@@ -22,7 +22,7 @@ const classesAfter = (anchor: string): string[] => {
 };
 
 describe('GroupLibrary rings (89.6-46)', () => {
-  it('Clear filters, View game and the owner names keep side room inside a rounded house ring, and the row rounds to the card while focused (89.6-46 ring pin)', () => {
+  it('Clear filters, View game and the owner names keep side room inside a rounded house ring, and N more and the row round their rings (89.6-46 ring pin)', () => {
     for (const [label, classes] of [
       ['Clear filters', classesBefore('Clear filters\n')],
       ['View game', classesBefore('View game\n')],
@@ -31,10 +31,11 @@ describe('GroupLibrary rings (89.6-46)', () => {
       expectFocusRing(classes, label);
       for (const token of ['rounded-sm', 'px-1', '-mx-1']) expect(classes, label).toContain(token);
     }
+    // and N more takes G1 only: its G2 part is an owner look item (ring-library-6).
     const more = classesBefore('and {remaining} more');
     expectFocusRing(more, 'and N more');
-    for (const token of ['rounded-sm', 'px-1', '-mr-1']) expect(more, 'and N more').toContain(token);
-    expect(more, 'and N more: ml-1 became the left padding').not.toContain('ml-1');
+    for (const token of ['rounded-sm', 'ml-1']) expect(more, 'and N more').toContain(token);
+    expect(more, 'and N more: no padding that would overlap the name before it').not.toContain('px-1');
     const row = classesAfter('aria-controls={`library-row-${game.id}`}');
     expectFocusRingInset(row, 'the game row');
     expect(row).toContain('focus-visible:rounded-[calc(var(--radius-card)_-_1px)]');

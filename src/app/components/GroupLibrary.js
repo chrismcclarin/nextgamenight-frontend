@@ -539,8 +539,8 @@ function OwnerList({ owners, showAll, onToggleShowAll, onSelectOwner }) {
             e.stopPropagation();
             onToggleShowAll();
           }}
-          // DECISION Phase 89.6-46 (ring-library-6): G2 side room paid back by a negative margin, with G1 rounded-sm: ml-1 becomes the 4px left padding (rounded-sm px-1 -mr-1), so the words stay where ml-1 put them, OVER a ring tight on the words — measured radius 0, ink to ring 2px, every census cell on R07-library-open (owner pick O-1 B, 2026-11-22; rule 10). Changing this is a decision, not a cleanup.
-          className="max-w-[calc(100%+0.5rem)] text-content-link hover:text-content-link-hover hover:underline active:opacity-75 focus:outline-hidden focus-visible:focus-ring rounded-sm px-1 -mr-1"
+          // DECISION Phase 89.6-46 (ring-library-6): G1 rounded-sm only, OVER the G2 house form here: with px-1 (ml-1 turned into padding) its box overlapped the owner name before it by 4px, since both need 4px of side room and their gap is ml-1, 4px (CI run 46291133403, the large-text sweep: overlap of E2E Ben and and 1 more at the 215 x 466 zoom on R07-library-open); a wider gap would move the words 4px at normal text, so the G2 part is an owner look item in the ledger — measured radius 0, ink to ring 2px, every census cell on R07-library-open (owner pick O-1 B, 2026-11-22; rule 10). Changing this is a decision, not a cleanup.
+          className="max-w-full text-content-link hover:text-content-link-hover hover:underline active:opacity-75 ml-1 focus:outline-hidden focus-visible:focus-ring rounded-sm"
         >
           and {remaining} more
         </button>
