@@ -2608,9 +2608,15 @@ function Profile(){
                     beat `max-w-full` and re-open UAT3-D1. This DEPARTS FROM the UAT3-D1 close-out
                     marker in `groupHomePage/page.js` ("deliberately NOT added"); SPEC Requirement 11
                     (R7-M7) rules the change, and plan 88.6.1-55 amends that marker in place.
-                    Dropping any of the three is a decision, not a cleanup. */}
+                    Dropping any of the three is a decision, not a cleanup.
+                    AMENDED Phase 89.6-46: owner pick O-1 = B, 2026-11-22 ('Two-colour ring, 2px: a thin inner band plus
+                    a darker outer ring'); DECISION Phase 89.6-46 (ring-profile-1): the Home link takes G1 rounded-sm and
+                    G2 side room paid back by a negative margin (px-1 -mx-1, the breadcrumb form of gameDetail and
+                    groupHomePage) OVER a ring tight on the words — measured radius 0, ink to ring 2px left and right,
+                    clippedBy null, all six census cells (S35-breadcrumb) (rule 10). The word stays where it was.
+                    Changing this is a decision, not a cleanup. */}
                 <nav aria-label="Breadcrumb" className="mb-4 text-sm bg-surface-elevated px-edge-card py-2 rounded-lg inline-block max-w-full wrap-break-word min-w-0">
-                    <Link href="/" className="text-content-link hover:text-content-link-hover transition-colors focus:outline-hidden focus-visible:focus-ring">Home</Link>
+                    <Link href="/" className="text-content-link hover:text-content-link-hover transition-colors focus:outline-hidden focus-visible:focus-ring rounded-sm px-1 -mx-1">Home</Link>
                     <span aria-hidden="true" className="text-content-muted mx-2">{'>'}</span>
                     {/* DECISION Phase 88.6-17 (D-03 emphasis / T-88.6-138): the current-page span
                         takes 400 plus a colour token, and gains `aria-current="page"` in the SAME
@@ -2704,14 +2710,21 @@ function Profile(){
                                             instead of the half-strength wash. Dropping either half of the pair is a
                                             decision, not a cleanup.
                                             AMENDED Phase 88.9-24 (owner pick O16a, 88.9-PICKS-B9.json, 2026-11-07; save-feedback rule 1): the label no longer swaps while saving — busy keeps it, adds the house Spinner and the sr-only suffix (name "Save, saving"), chosen OVER the shipped in-flight word swap (it replaced the whole name with a progress word and narrowed the button). The aria-disabled gate and the saveUsernameInFlightRef latch are unchanged. */}
-                                        <div className="flex gap-2">
+                                        {/* DECISION Phase 89.6-46 (ring-profile-2): the Save and Cancel row wraps (flex-wrap, and no
+                                            whitespace-nowrap on either Button: src/app/groupHomePage/page.js ("DECISION Phase 89.6-06 (cta-label-wrap): no whitespace-nowrap on this button"))
+                                            OVER G4 on Cancel. Measured at 320 x 568 with 200% text: the
+                                            row needs 300px in 272px, so Cancel's box ran 12px past the screen and the page scrolled
+                                            sideways (the census read its ring cut by the screen edge); an inset ring would hide that
+                                            cut and keep the sideways scroll. Dropping the nowrap alone changes nothing (each label is
+                                            one word). With room for both, as at 375 with normal text, nothing moves. Changing this is
+                                            a decision, not a cleanup. */}
+                                        <div className="flex flex-wrap gap-2">
                                             <Button
                                                 variant="primary"
                                                 onClick={handleSaveUsername}
                                                 disabled={!username.trim()}
                                                 aria-disabled={savingUsername ? 'true' : undefined}
                                                 busy={savingUsername}
-                                                className="whitespace-nowrap"
                                             >
                                                 Save
                                             </Button>
@@ -2719,7 +2732,6 @@ function Profile(){
                                                 variant="secondary"
                                                 onClick={handleCancelUsernameEdit}
                                                 disabled={savingUsername}
-                                                className="whitespace-nowrap"
                                             >
                                                 Cancel
                                             </Button>
@@ -2890,8 +2902,8 @@ function Profile(){
                                     minimum width, this class does). A short name is unchanged. Removing it is a decision, not
                                     a cleanup.
                                     AMENDED Phase 89.6-46 (D59 item a, orchestrator 2026-11-28): no break class here, chosen OVER
-                                    bb-breakable. That class is for emails, links and codes, never names (src/app/globals.css
-                                    ("never names")), and this line measured identical with and without it (the staged
+                                    bb-breakable. That class is for emails, links and codes, never names
+                                    (src/app/globals.css ("never names")), and this line measured identical with and without it (the staged
                                     71-character name above). The base rule wraps the line; the sweep's R16-rest guard read (a
                                     staged long name on this line, never the session's own) holds it. The address line above
                                     keeps bb-breakable. Adding a break class here is a decision, not a cleanup. */}
@@ -3967,7 +3979,12 @@ function Profile(){
                                                 profileDaysAllClear and their Width twins).
 
                                                 Dropping the attribute, the floor or its source pin is a decision, not a
-                                                cleanup. */}
+                                                cleanup.
+                                                DECISION Phase 89.6-46 (ring-profile-3): the seven day toggles and All / Clear take the
+                                                shared focus-ring utility OVER the browser's own outline plan 13 missed (they kept no
+                                                focus classes) — measured not-house (outline auto 1px), all six census cells
+                                                (R16-availability) (owner pick O-1 B, 2026-11-22; rule 10). Their own corners already
+                                                round (8px), so G1 holds. Changing this is a decision, not a cleanup. */}
                                             <span id="days-of-week-label" className="block text-sm text-content-secondary mb-1">Days of Week</span>
                                             <div role="group" aria-labelledby="days-of-week-label" className="flex flex-wrap gap-2 mt-1">
                                                 {[0, 1, 2, 3, 4, 5, 6].map(day => (
@@ -3984,7 +4001,7 @@ function Profile(){
                                                                     : [...days, day].sort((a, b) => a - b)
                                                             });
                                                         }}
-                                                        className={`px-3 py-1.5 min-h-11 md:min-h-0 min-w-11 md:min-w-0 rounded-lg text-sm border transition-colors ${
+                                                        className={`px-3 py-1.5 min-h-11 md:min-h-0 min-w-11 md:min-w-0 rounded-lg text-sm border transition-colors focus:outline-hidden focus-visible:focus-ring ${
                                                             recurringForm.daysOfWeek.includes(day)
                                                                 ? 'bg-btn-primary text-btn-primary-text border-btn-primary'
                                                                 : 'bg-surface-card text-content-secondary border-line hover:border-line-accent'
@@ -4001,7 +4018,7 @@ function Profile(){
                                                             daysOfWeek: recurringForm.daysOfWeek.length === 7 ? [] : [0, 1, 2, 3, 4, 5, 6]
                                                         });
                                                     }}
-                                                    className="px-3 py-1.5 min-h-11 md:min-h-0 min-w-11 md:min-w-0 rounded-btn text-sm border border-line text-content-secondary hover:border-line-accent transition-colors"
+                                                    className="px-3 py-1.5 min-h-11 md:min-h-0 min-w-11 md:min-w-0 rounded-btn text-sm border border-line text-content-secondary hover:border-line-accent transition-colors focus:outline-hidden focus-visible:focus-ring"
                                                 >
                                                     {recurringForm.daysOfWeek.length === 7 ? 'Clear' : 'All'}
                                                 </button>
@@ -4730,8 +4747,13 @@ function Profile(){
                                 className="mt-3 text-sm text-content-muted"
                             />
 
+                            {/* DECISION Phase 89.6-46 (ring-profile-4): BP-5 scroll-p-2 on the results list OVER a bare scroll
+                                region — measured the focused Add to Collection ring cut 4px at the list's bottom edge
+                                (clippedBy the list), 375 x 667 normal text, 320 / 200% and the 215 zoom (R16-bgg) (owner
+                                pick O-1 B, 2026-11-22; rule 10). Each row's 12px padding leaves the room; nothing moves at
+                                rest. Changing this is a decision, not a cleanup. */}
                             {bggSearchResults.length > 0 && (
-                                <div className="mt-3 max-h-60 overflow-y-auto space-y-2">
+                                <div className="mt-3 max-h-60 overflow-y-auto space-y-2 scroll-p-2">
                                     {bggSearchResults.map((result) => {
                                         const isAlreadyOwned = ownedGames.some(g => g.bgg_id === result.bgg_id);
                                         const isAddingThis = addingBggId === result.bgg_id;
@@ -4957,6 +4979,11 @@ function Profile(){
                                         : '-mx-3 -mb-3 md:-mx-6 md:-mb-6 mt-0 rounded-b-card overflow-hidden border-t border-line dark:border-line-strong bg-surface-muted dark:bg-btn-secondary-hover'
                                 }
                             >
+                                {/* DECISION Phase 89.6-46 (ring-profile-5): G1 rounded-t-sm OVER a square top to the inset ring —
+                                    measured radius 0 (the top corners; the bottom ones follow the card), clippedBy null, all six
+                                    census cells (S45-collection-open) (owner pick O-1 B, 2026-11-22; rule 10). The bar paints no
+                                    ground of its own (its wrapper does), so the corner shows only in the ring. Changing this is a
+                                    decision, not a cleanup. */}
                                 <button
                                     type="button"
                                     ref={collectionBarRef}
@@ -4966,7 +4993,7 @@ function Profile(){
                                     }}
                                     aria-expanded={collectionOpen}
                                     aria-controls={collectionGridId}
-                                    className="flex w-full min-h-12 items-center justify-center gap-2 text-sm text-content-primary rounded-b-card scroll-mt-20 focus:outline-hidden focus-visible:focus-ring-inset"
+                                    className="flex w-full min-h-12 items-center justify-center gap-2 text-sm text-content-primary rounded-b-card scroll-mt-20 focus:outline-hidden focus-visible:focus-ring-inset rounded-t-sm"
                                 >
                                     {collectionOpen ? 'Show fewer' : `Show all ${ownedGames.length} games`}
                                     <Icon name={collectionOpen ? 'ChevronUp' : 'ChevronDown'} size={16} />

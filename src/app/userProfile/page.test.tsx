@@ -7595,6 +7595,22 @@ describe('profile page name, one source (88.9-52 R3)', () => {
   });
 });
 
+// Phase 89.6-46 batch 2 (the ring census fix batch): the Profile ring fixes, pinned at the class level
+// off the page source (jsdom lays nothing out; the census reads the rings in CI). Markers:
+// DECISION Phase 89.6-46 (ring-profile-1) to (ring-profile-5) in page.js.
+describe('Phase 89.6-46 — the Profile ring fixes', () => {
+  it('the breadcrumb, the username row, the day toggles, the BGG results list and the collection bar carry their ring fixes (89.6-46 ring pin)', () => {
+    const src = readFileSync(resolvePath(__dirname, 'page.js'), 'utf8');
+    const count = (hay: string, needle: string): number => hay.split(needle).length - 1;
+    expect(count(src, 'focus:outline-hidden focus-visible:focus-ring rounded-sm px-1 -mx-1">Home</Link>'), 'ring-profile-1: the breadcrumb Home link').toBe(1);
+    expect(count(src, '<div className="flex flex-wrap gap-2">\n                                            <Button\n                                                variant="primary"\n                                                onClick={handleSaveUsername}'), 'ring-profile-2: the Save and Cancel row wraps').toBe(1);
+    expect(count(src, 'rounded-lg text-sm border transition-colors focus:outline-hidden focus-visible:focus-ring ${'), 'ring-profile-3: the day toggles').toBe(1);
+    expect(count(src, 'hover:border-line-accent transition-colors focus:outline-hidden focus-visible:focus-ring"'), 'ring-profile-3: All / Clear').toBe(1);
+    expect(count(src, 'className="mt-3 max-h-60 overflow-y-auto space-y-2 scroll-p-2"'), 'ring-profile-4: the BGG results list').toBe(1);
+    expect(count(src, 'focus-visible:focus-ring-inset rounded-t-sm"'), 'ring-profile-5: the collection bar').toBe(1);
+  });
+});
+
 // Phase 89.6-22 (Profile part 1 at large text, SPEC R4 / R10). The fixes the sweep rows of
 // e2e/support/largeTextSurfaces/profileA.ts found, pinned at the class level: jsdom lays nothing
 // out, so the widths themselves are read by those rows in CI.
