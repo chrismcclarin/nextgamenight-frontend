@@ -377,10 +377,14 @@ export default function ParticipantRow({ participant, index, groupMembers, onPar
               it would be a same-plan inconsistency (r2/r3 triage). Grows the row
               vertically only, which the one-line layout tuning above never
               constrained (same reasoning as the Score input's recorded floor). */}
+          {/* DECISION Phase 89.6-46 (ring-participant-1): shared focus-ring utility OVER the hand ring plan 13 missed (here the
+              browser's own outline, auto 1px, on a 4px-cornered bordered button) — measured not-house on D21, D21-readonly,
+              D21-scheduler and D22 in every census cell (owner pick O-1 B, 2026-11-22; rule 10). Changing this is a decision,
+              not a cleanup. */}
           <button
             type="button"
             onClick={() => onToggleParticipant(index)}
-            className="inline-flex min-h-11 items-center text-content-status-error hover:text-content-status-error text-sm px-2 py-1 border border-status-error rounded-sm hover:bg-status-error-subtle"
+            className="inline-flex min-h-11 items-center text-content-status-error hover:text-content-status-error text-sm px-2 py-1 border border-status-error rounded-sm hover:bg-status-error-subtle focus:outline-hidden focus-visible:focus-ring"
             title="Remove participant"
           >
             Remove
