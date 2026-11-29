@@ -12,7 +12,7 @@ import { logger } from '@/lib/logger';
 import QRCodeModal from './QRCodeModal';
 import { MODAL_FOOTER_CLASS, MODAL_HEADER_CLASS } from './Modal';
 import { QRCodeSVG } from 'qrcode.react';
-import { FOCUS_RING_SOURCE_TOKEN, expectFocusRingEdge } from '@/test-utils/focusRingAssert';
+import { FOCUS_RING_SOURCE_TOKEN, expectFocusRing, expectFocusRingEdge } from '@/test-utils/focusRingAssert';
 
 afterEach(() => {
   cleanup();
@@ -390,6 +390,18 @@ describe('QRCodeModal — the copy outcome (88.6.1-12)', () => {
     expect(screen.getByRole('button', { name: 'Copy Invite Link' })).toBeInTheDocument();
     expect(region()).toBe(r);
     expect(r.textContent).toBe('');
+  });
+
+  it('the revealed link draws the house ring, rounds it and keeps side room paid back by a negative margin (89.6-46 ring pin)', async () => {
+    const user = userEvent.setup();
+    stubClipboard(vi.fn().mockRejectedValue(new Error('denied')));
+    vi.spyOn(logger, 'info').mockImplementation(() => {});
+    render(dialogAt(true));
+    await user.click(screen.getByRole('button', { name: 'Copy Invite Link' }));
+    const link = await screen.findByRole('link', { name: INVITE_URL });
+    expectFocusRing(link, 'the revealed link');
+    // G1 (a 4px corner) and G2 (4px each side, paid back): see the ring-qr-1 marker in QRCodeModal.js.
+    for (const token of ['rounded-sm', 'px-1', '-mx-1']) expect(link.className.split(/\s+/)).toContain(token);
   });
 });
 

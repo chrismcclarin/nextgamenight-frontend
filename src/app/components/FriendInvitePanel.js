@@ -644,7 +644,11 @@ function FriendInvitePanel({ group, open, onClose, onMemberAdded, openedFrom = '
                         ) : availableFriends.length === 0 ? (
                             <div className="text-center py-6">
                                 <p className="text-content-muted text-sm">No friends yet.</p>
-                                <a href="/friends" className="text-content-link text-sm hover:underline mt-1 inline-block">
+                                {/* DECISION Phase 89.6-46 (ring-invite-1): shared focus-ring utility, G1 rounded-sm and
+                                    G2 side room paid back by a negative margin OVER the browser's own outline plan 13
+                                    missed — measured: not-house (outline auto 1px) in every census cell (D02-empty).
+                                    px-1 and -mx-1 cancel in the line, so the centred words do not move (owner pick O-1 B, 2026-11-22; rule 10). Changing this is a decision, not a cleanup. */}
+                                <a href="/friends" className="text-content-link text-sm hover:underline mt-1 inline-block rounded-sm px-1 -mx-1 focus:outline-hidden focus-visible:focus-ring">
                                     Add friends
                                 </a>
                             </div>
@@ -1132,7 +1136,13 @@ function FriendInvitePanel({ group, open, onClose, onMemberAdded, openedFrom = '
                                         {copyFailed ? (
                                             <a
                                                 href={inviteUrl}
-                                                className="mt-1 block w-full text-center text-sm text-content-link underline break-all focus:outline-hidden focus-visible:focus-ring"
+                                                /* DECISION Phase 89.6-46 (ring-invite-2): G1 rounded-sm and G2 side room paid back
+                                                   by a negative margin OVER a square ring tight on the words — measured: radius 0,
+                                                   ink to ring 4px a side, every census cell (S17-invite-copy-refused). The width is
+                                                   calc(100% + 0.5rem), not w-full: in this centring column a full-width link under
+                                                   -mx-1 would keep 100% and lose 8px of its words' room (the hero's form,
+                                                   DECISION Phase 89.6-46 (ring-hero-1)) (owner pick O-1 B, 2026-11-22; rule 10). Changing this is a decision, not a cleanup. */
+                                                className="mt-1 block w-[calc(100%+0.5rem)] -mx-1 px-1 rounded-sm text-center text-sm text-content-link underline break-all focus:outline-hidden focus-visible:focus-ring"
                                             >
                                                 {inviteUrl}
                                             </a>

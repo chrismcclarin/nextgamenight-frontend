@@ -24,6 +24,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SPINNER_MIN_MS } from '@/components/ui/useDelayedSpinner'; // AMENDED Phase 88.9-54 (R-C3b): the hold budget
 import { axe } from 'vitest-axe';
 import { logger } from '@/lib/logger';
+import { expectFocusRing } from '@/test-utils/focusRingAssert';
 
 const SELF_UUID = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const FRIEND_UUID = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
@@ -227,6 +228,14 @@ describe('FriendInvitePanel invite list', () => {
     renderPanel({ friends: [] });
     expect(await screen.findByText('No friends yet.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Add friends' })).toHaveAttribute('href', '/friends');
+  });
+
+  it('the empty state link draws the house ring, rounds it and keeps side room paid back by a negative margin (89.6-46 ring pin)', async () => {
+    renderPanel({ friends: [] });
+    const link = await screen.findByRole('link', { name: 'Add friends' });
+    expectFocusRing(link, 'Add friends');
+    // G1 and G2: see the ring-invite-1 marker in FriendInvitePanel.js.
+    for (const token of ['focus:outline-hidden', 'rounded-sm', 'px-1', '-mx-1']) expect(link.className.split(/\s+/)).toContain(token);
   });
 
   it('sends an email invite through the invites API', async () => {
@@ -918,6 +927,20 @@ describe('FriendInvitePanel — pressed controls, focus and the copy timer (88.6
     expect(screen.getByRole('link', { name: INVITE_LINK })).toHaveAttribute('href', INVITE_LINK);
     expect(copyRegion()?.textContent).toBe('');
     expect(screen.getByRole('button', { name: 'Copy Invite Link' })).toBeInTheDocument();
+  });
+
+  it('the revealed link draws the house ring, rounds it and keeps side room paid back at its full width (89.6-46 ring pin)', async () => {
+    const user = userEvent.setup();
+    stubClipboard(vi.fn().mockRejectedValue(new Error('denied')));
+    vi.spyOn(logger, 'info').mockImplementation(() => undefined);
+    renderPanel();
+    await user.click(await screen.findByRole('button', { name: 'Copy Invite Link' }));
+    const link = await screen.findByRole('link', { name: INVITE_LINK });
+    expectFocusRing(link, 'the revealed link');
+    // G1 and G2 with the width that keeps its content box: see the ring-invite-2 marker in FriendInvitePanel.js.
+    const tokens = link.className.split(/\s+/);
+    for (const token of ['rounded-sm', 'px-1', '-mx-1', 'w-[calc(100%+0.5rem)]']) expect(tokens).toContain(token);
+    expect(tokens).not.toContain('w-full');
   });
 
   it('K5: the next successful copy clears the failure sentence and the link', async () => {
