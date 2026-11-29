@@ -34,7 +34,6 @@
     "R03|div bg-surface-elevated hover:bg-surface-hover transition-colors duration-75": "89.6-46: house ring at src/app/components/heatmap/WriteCell.tsx",
     "R05-event|a rounded-sm px-1 -mx-1 text-content-link": "89.6-46: G2 side room at src/app/gameDetail/page.js",
     "R05-event|button mt-3 text-sm text-content-link hover:text-content-link-hover": "89.6-46: house ring at src/app/gameDetail/page.js",
-    "R05-event|button flex-1 min-h-11 px-3 text-sm": "89.6-46: G1 radius at src/app/components/RsvpSection.js",
     "src/app/components/BringSummary.js|ring|active:opacity-75 bb-row-end focus-visible:focus-ring focus:outline-hidden hover:text-content-link-hover inline-flex items-center justify-end md:min-h-0 md:min-w-0 min-h-11 min-w-11 text-content-link text-sm transition-colors": "89.6-46: G1 radius at src/app/components/BringSummary.js; 89.6-46: G2 side room at src/app/components/BringSummary.js",
     "R05-event|a text-sm text-content-link hover:underline": "89.6-46: house ring at src/app/components/BringSummary.js",
     "R05-game|a rounded-sm px-1 -mx-1 text-content-link": "89.6-46: G2 side room at src/app/gameDetail/page.js",

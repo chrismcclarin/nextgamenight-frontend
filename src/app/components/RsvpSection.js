@@ -439,7 +439,15 @@ export default function RsvpSection({ eventId, self, eventDate, onRsvpChange }) 
                    the class pin in `RsvpSection.statusOnly.test.tsx` catches a source revert,
                    the phone arm catches a rendered breach, and neither substitutes for the
                    other (jsdom performs no layout).
-                   AMENDED Phase 89.6-19 (rsvp-trio): the bare buttons and the inherited corners stand; the column arm repeats the corner rule top and bottom. */
+                   AMENDED Phase 89.6-19 (rsvp-trio): the bare buttons and the inherited corners stand; the column arm repeats the corner rule top and bottom.
+                   DECISION Phase 89.6-46 (ring-rsvp-1): G1 rounded-sm on the joined corners only, and only while that button
+                   holds keyboard focus (first: the right pair, last: the left pair, the middle button all four; in the column
+                   arm first: the bottom pair, last: the top pair, the outer corners kept on the inherited radius) OVER a
+                   square inset ring and OVER a resting radius, which would notch the joints at rest; the outer corners stay
+                   inherited so the card's clip never shaves the ring there — measured radius 0 and ring corner 0 on R05-event
+                   in every census cell (owner pick O-1 B, 2026-11-22; rule 10). The same focus-only form as
+                   src/app/components/NextGameNightCard.tsx ("DECISION Phase 89.6-46 (ring-hero-2)"). Changing this is a
+                   decision, not a cleanup. */
                 <BusyHold busy={isLoading} key={status}>
                 {(held) => (
                 <button
@@ -449,6 +457,7 @@ export default function RsvpSection({ eventId, self, eventDate, onRsvpChange }) 
                   onClick={() => handleStatusClick(status)}
                   disabled={otherInFlight}
                   className={`flex-1 min-h-11 px-3 text-sm active:opacity-75 transition-colors first:rounded-l-[inherit] last:rounded-r-[inherit] focus:outline-hidden focus-visible:focus-ring-inset @max-[11rem]/rsvp:first:rounded-bl-none @max-[11rem]/rsvp:first:rounded-tr-[inherit] @max-[11rem]/rsvp:last:rounded-tr-none @max-[11rem]/rsvp:last:rounded-bl-[inherit]
+                    first:focus-visible:rounded-r-sm last:focus-visible:rounded-l-sm not-first:not-last:focus-visible:rounded-sm @max-[11rem]/rsvp:first:focus-visible:rounded-b-sm @max-[11rem]/rsvp:first:focus-visible:rounded-tr-[inherit] @max-[11rem]/rsvp:last:focus-visible:rounded-t-sm @max-[11rem]/rsvp:last:focus-visible:rounded-bl-[inherit]
                     ${idx > 0 ? (isActive ? 'border-l border-line' : 'border-l border-line @max-[11rem]/rsvp:border-l-0 @max-[11rem]/rsvp:border-t') : ''}
                     ${isActive
                       ? `${config.activeBg} ${config.activeBorder} border-2 text-content-primary`
