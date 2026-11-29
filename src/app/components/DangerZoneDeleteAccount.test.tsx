@@ -14,6 +14,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { withoutComments } from '../../test-utils/sourceScan';
+import { expectFocusRing } from '@/test-utils/focusRingAssert';
 
 import { ApiError } from '@/lib/api';
 import DangerZoneDeleteAccount, {
@@ -876,11 +877,28 @@ describe('D34-blocked (89.6-27)', () => {
     const row = link.closest('li') as HTMLElement;
     const tokens = (el: Element | null): string[] => (el?.getAttribute('class') ?? '').split(/\s+/).filter(Boolean);
     expect(tokens(row)).toContain('flex-wrap');
-    for (const token of ['max-w-full', 'wrap-break-word']) expect(tokens(link), `the name carries ${token}`).toContain(token);
+    // AMENDED Phase 89.6-46 (ring-account-1): the cap is max-w-[calc(100%+0.5rem)] since the link takes G2 side room
+    // (px-1 -mx-1): the border box is 0.5rem wider, so the name keeps the same room as under max-w-full.
+    for (const token of ['max-w-[calc(100%+0.5rem)]', 'wrap-break-word']) expect(tokens(link), `the name carries ${token}`).toContain(token);
     const count = within(row).getByText('6 members');
     expect(tokens(count)).toContain('ml-auto');
     // No clip and no squeeze: the name is never cut and never narrowed before the row wraps.
     for (const token of ['truncate', 'min-w-0', 'whitespace-nowrap']) expect(tokens(link)).not.toContain(token);
+  });
+});
+
+// DECISION Phase 89.6-46 (ring-account-1) in DangerZoneDeleteAccount.tsx: the blocked group link draws the house
+// ring with a 4px corner and 4px of side room paid back by a negative margin.
+describe('Phase 89.6-46 — the blocked group link ring', () => {
+  it('the blocked group link draws the house ring, rounds it, and keeps side room paid back by a negative margin (89.6-46 ring pin)', async () => {
+    mockGetBlockers.mockResolvedValue({ groups: [{ id: 'g-1', name: 'Board Game Club', memberCount: 3 }] });
+    const user = userEvent.setup();
+    render(<DangerZoneDeleteAccount />);
+    await user.click(trigger());
+    const link = await screen.findByRole('link', { name: 'Board Game Club' });
+    const tokens = (link.getAttribute('class') ?? '').split(/\s+/).filter(Boolean);
+    expectFocusRing(tokens, 'the blocked group link');
+    for (const token of ['rounded-sm', 'px-1', '-mx-1']) expect(tokens, `the link carries ${token}`).toContain(token);
   });
 });
 

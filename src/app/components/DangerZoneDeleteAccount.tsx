@@ -553,9 +553,14 @@ export default function DangerZoneDeleteAccount(): React.JSX.Element {
                     key={group.id}
                     className="flex flex-wrap items-center justify-between gap-3 rounded-btn border border-line p-3"
                   >
+                    {/* DECISION Phase 89.6-46 (ring-account-1): the shared focus-ring utility, G1 rounded-sm and G2 side
+                        room paid back by a negative margin (px-1 -mx-1, the width cap widened by the same 0.5rem so the
+                        name keeps its room) OVER the browser's own outline plan 13 missed — measured not-house (outline
+                        auto 1px), all six census cells (D34-blocked) (owner pick O-1 B, 2026-11-22; rule 10). The name
+                        and the member count stay where they were. Changing this is a decision, not a cleanup. */}
                     <a
                       href={`/groupHomePage?id=${encodeURIComponent(group.id)}`}
-                      className="max-w-full wrap-break-word text-content-link hover:underline"
+                      className="max-w-[calc(100%+0.5rem)] wrap-break-word text-content-link hover:underline rounded-sm px-1 -mx-1 focus:outline-hidden focus-visible:focus-ring"
                     >
                       {group.name}
                     </a>

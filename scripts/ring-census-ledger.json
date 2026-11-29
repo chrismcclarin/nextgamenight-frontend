@@ -99,8 +99,7 @@
     "src/app/components/FriendInvitePanel.js|ring|block break-all focus-visible:focus-ring focus:outline-hidden mt-1 text-center text-content-link text-sm underline w-full": "89.6-46: G1 radius at src/app/components/FriendInvitePanel.js; 89.6-46: G2 side room at src/app/components/FriendInvitePanel.js",
     "src/app/components/QRCodeModal.js|ring|block break-all focus-visible:focus-ring focus:outline-hidden mb-3 text-content-link text-sm underline": "89.6-46: G1 radius at src/app/components/QRCodeModal.js; 89.6-46: G2 side room at src/app/components/QRCodeModal.js",
     "src/app/gameDetail/page.js|ring|focus-visible:focus-ring focus:outline-hidden hover:underline inline-flex items-center md:min-h-0 min-h-11 text-content-link": "89.6-46: G1 radius at src/app/gameDetail/page.js; 89.6-46: G2 side room at src/app/gameDetail/page.js",
-    "src/app/groupPlanning/page.js|ring|focus-visible:focus-ring focus:outline-hidden hover:text-content-link-hover text-content-link transition-colors": "89.6-46: G1 radius at src/app/groupPlanning/page.js; 89.6-46: G2 side room at src/app/groupPlanning/page.js",
-    "D34-blocked|a max-w-full wrap-break-word text-content-link hover:underline": "89.6-46: house ring at src/app/components/DangerZoneDeleteAccount.tsx"
+    "src/app/groupPlanning/page.js|ring|focus-visible:focus-ring focus:outline-hidden hover:text-content-link-hover text-content-link transition-colors": "89.6-46: G1 radius at src/app/groupPlanning/page.js; 89.6-46: G2 side room at src/app/groupPlanning/page.js"
   },
   "disambiguations": {
     "src/app/components/CalendarListView.js|ring|focus-visible:focus-ring-inset min-h-11 w-full": "D04#5@320x568-dark-200",
