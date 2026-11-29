@@ -2710,14 +2710,17 @@ function Profile(){
                                             instead of the half-strength wash. Dropping either half of the pair is a
                                             decision, not a cleanup.
                                             AMENDED Phase 88.9-24 (owner pick O16a, 88.9-PICKS-B9.json, 2026-11-07; save-feedback rule 1): the label no longer swaps while saving — busy keeps it, adds the house Spinner and the sr-only suffix (name "Save, saving"), chosen OVER the shipped in-flight word swap (it replaced the whole name with a progress word and narrowed the button). The aria-disabled gate and the saveUsernameInFlightRef latch are unchanged. */}
-                                        {/* DECISION Phase 89.6-46 (ring-profile-2): the Save and Cancel row wraps (flex-wrap, and no
-                                            whitespace-nowrap on either Button: src/app/groupHomePage/page.js ("DECISION Phase 89.6-06 (cta-label-wrap): no whitespace-nowrap on this button"))
-                                            OVER G4 on Cancel. Measured at 320 x 568 with 200% text: the
+                                        {/* DECISION Phase 89.6-46 (ring-profile-2): the Save and Cancel row wraps (flex-wrap) OVER G4 on
+                                            Cancel. Measured at 320 x 568 with 200% text: the
                                             row needs 300px in 272px, so Cancel's box ran 12px past the screen and the page scrolled
                                             sideways (the census read its ring cut by the screen edge); an inset ring would hide that
                                             cut and keep the sideways scroll. Dropping the nowrap alone changes nothing (each label is
-                                            one word). With room for both, as at 375 with normal text, nothing moves. Changing this is
-                                            a decision, not a cleanup. */}
+                                            one word). With room for both, as at 375 with normal text, nothing moves. The whitespace-nowrap on
+                                            both Buttons stays, OVER dropping it per src/app/groupHomePage/page.js ("DECISION Phase 89.6-06 (cta-label-wrap): no whitespace-nowrap on this button"):
+                                            it changes nothing on a one-word label (measured), and it is the class that tells the ring
+                                            census these two Buttons from the other Save and Cancel Buttons (census run 46269488800
+                                            lost both rows and BringGamePicker's Save without it). Changing this is a decision, not a
+                                            cleanup. */}
                                         <div className="flex flex-wrap gap-2">
                                             <Button
                                                 variant="primary"
@@ -2725,6 +2728,7 @@ function Profile(){
                                                 disabled={!username.trim()}
                                                 aria-disabled={savingUsername ? 'true' : undefined}
                                                 busy={savingUsername}
+                                                className="whitespace-nowrap"
                                             >
                                                 Save
                                             </Button>
@@ -2732,6 +2736,7 @@ function Profile(){
                                                 variant="secondary"
                                                 onClick={handleCancelUsernameEdit}
                                                 disabled={savingUsername}
+                                                className="whitespace-nowrap"
                                             >
                                                 Cancel
                                             </Button>
