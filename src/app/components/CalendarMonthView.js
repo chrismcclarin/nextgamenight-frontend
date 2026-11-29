@@ -658,9 +658,14 @@ export default function CalendarMonthView({
                        `aria-label` above either — the state now sits on the focused node and a
                        name segment would double-announce. This is a decision, not a cleanup. */
                     aria-current={isCurrentDay ? 'date' : undefined}
+                    /* DECISION Phase 89.6-46 (ring-month-1): G2 side room paid back by a negative margin OVER a
+                       ring tight on the words — measured: the inset ring sat ON the day number (ink to ring
+                       -2px, every census cell). px-1 and -mx-1 use the cell's own 4px padding, so the number
+                       stays where it was; that buys 4px (ink to ring 2px), short of the 5.5px G2 asks, so the
+                       rest is an owner look item (8px would reach past the cell into the grid's 4px gap) (owner pick O-1 B, 2026-11-22; rule 10). Changing this is a decision, not a cleanup. */
                     className={`${variant === 'compact' ? `text-xs ${NARROW_DAY_NUMBER}` : 'text-sm'} mb-1 ${
                       dayTargetActive
-                        ? 'rounded-sm focus:outline-hidden focus-visible:focus-ring-inset '
+                        ? 'rounded-sm px-1 -mx-1 focus:outline-hidden focus-visible:focus-ring-inset '
                         : ''
                     }${
                       isCurrentDay ? 'text-content-accent' :

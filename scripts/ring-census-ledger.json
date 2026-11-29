@@ -79,9 +79,8 @@
     "S14-library-no-match|button text-content-link hover:text-content-link-hover active:opacity-75 text-sm": "89.6-46: G1 radius at src/app/components/GroupLibrary.js; 89.6-46: G2 side room at src/app/components/GroupLibrary.js",
     "src/app/gameDetail/page.js|ring|focus-visible:focus-ring focus:outline-hidden hover:underline inline-flex items-center md:min-h-0 min-h-11 text-content-link": "89.6-46: G1 radius at src/app/gameDetail/page.js; 89.6-46: G2 side room at src/app/gameDetail/page.js",
     "src/app/groupPlanning/page.js|ring|focus-visible:focus-ring focus:outline-hidden hover:text-content-link-hover text-content-link transition-colors": "89.6-46: G1 radius at src/app/groupPlanning/page.js; 89.6-46: G2 side room at src/app/groupPlanning/page.js",
+    "src/app/components/CalendarMonthView.js|ring|-mx-1 focus-visible:focus-ring-inset focus:outline-hidden px-1 rounded-sm": "89.6-46: owner look item — the month grid day number (CalendarMonthView.js): its inset ring sat on the digits (ink to ring -2px, every census cell), the house form (px-1 -mx-1 in the cell's 4px padding, built, identity 0.00px) gives 2px of the 5.5px G2 asks, and 8px of padding would reach 4px past the cell into the grid's 4px gap, or the outset ring would change the ring's shape in every day cell",
     "D02-empty|a text-content-link text-sm hover:underline mt-1": "89.6-46: house ring at src/app/components/FriendInvitePanel.js",
-    "D05|div rounded-sm focus:outline-hidden focus-visible:focus-ring": "89.6-46: G2 side room at src/app/components/EventDayModal.js",
-    "src/app/components/CalendarMonthView.js|ring|focus-visible:focus-ring-inset focus:outline-hidden rounded-sm": "89.6-46: G2 side room at src/app/components/CalendarMonthView.js",
     "R04-empty|button inline-flex items-center justify-center shrink-0": "89.6-46: G1 radius at src/app/friends/page.js",
     "R04-partial|button inline-flex items-center justify-center shrink-0": "89.6-46: G1 radius at src/app/friends/page.js",
     "R04|button inline-flex items-center justify-center shrink-0": "89.6-46: G1 radius at src/app/friends/page.js",
@@ -125,8 +124,6 @@
     "src/app/about/page.js|ring|focus-visible:focus-ring focus:outline-hidden hover:text-content-accent-hover rounded-sm text-content-accent underline": "R02#1@320x568-dark-200",
     "src/app/privacy/page.js|ring|focus-visible:focus-ring focus:outline-hidden hover:text-content-accent-hover rounded-sm text-content-accent underline": "R12#1@320x568-dark-200",
     "src/app/terms/page.js|ring|focus-visible:focus-ring focus:outline-hidden hover:text-content-accent-hover rounded-sm text-content-accent underline": "R15#1@320x568-dark-200",
-    "src/app/components/grouplist.js|ring|focus-visible:focus-ring-inset min-h-11": "R01-empty#3@320x568-dark-200",
-    "src/app/components/EventDayModal.js|ring|focus-visible:focus-ring focus:outline-hidden rounded-sm": "D05#3@320x568-dark-200",
-    "src/components/ui/Tabs.tsx|ring|focus-visible:focus-ring focus:outline-hidden rounded-sm": "R16-availability#2@320x568-dark-200"
+    "src/app/components/grouplist.js|ring|focus-visible:focus-ring-inset min-h-11": "R01-empty#3@320x568-dark-200"
   }
 }

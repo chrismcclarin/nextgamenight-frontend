@@ -9,7 +9,7 @@ import * as React from 'react';
 import { render, screen, cleanup, act, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { expectRingGround } from '@/test-utils/focusRingAssert';
+import { expectFocusRing, expectRingGround } from '@/test-utils/focusRingAssert';
 
 const h = vi.hoisted(() => ({
   getEventInviteToken: vi.fn(),
@@ -537,6 +537,14 @@ describe('EventDayModal — round-2 look (88.9-39)', () => {
     const plainCard = screen.getByRole('button', { name: rowName }).closest('.rounded-lg') as HTMLElement;
     expect(plainCard.className).not.toContain('--group-halo');
     expect(plainCard.style.getPropertyValue('--group-ground')).toBe('');
+  });
+
+  it('the event row keeps side room between its words and the ring, paid back by a negative margin (89.6-46 ring pin)', () => {
+    renderEvents([upcomingEvent]);
+    const row = screen.getByRole('button', { name: rowName });
+    expectFocusRing(classesOf(row), 'the row');
+    // G2: see the ring-day-1 marker in EventDayModal.js.
+    for (const token of ['rounded-sm', 'px-1', '-mx-1']) expect(classesOf(row)).toContain(token);
   });
 });
 

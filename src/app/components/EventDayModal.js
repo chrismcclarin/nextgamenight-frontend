@@ -575,7 +575,11 @@ export default function EventDayModal({
                               }
                             }}
                             aria-describedby={!isPastEvent ? dayTagId : undefined}
-                            className="rounded-sm focus:outline-hidden focus-visible:focus-ring"
+                            /* DECISION Phase 89.6-46 (ring-day-1): G2 side room paid back by a negative margin
+                               OVER a ring tight on the words — measured: ink to ring 2px left, every census
+                               cell (D05). px-1 and -mx-1 cancel, so the row's words and the picture beside it
+                               do not move (owner pick O-1 B, 2026-11-22; rule 10). Changing this is a decision, not a cleanup. */
+                            className="rounded-sm px-1 -mx-1 focus:outline-hidden focus-visible:focus-ring"
                           >
                             {/* D-04: this `<h4>` carries NO SIZE class, so it renders at body
                                 size — `<Heading level={4} size="body">` (16) states that rather
