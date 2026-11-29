@@ -1833,7 +1833,8 @@ test.describe('Phase 87.8 R4/R6 — touch-target geometry and press feedback (ph
       const LIST_SEVERAL = 'py-1 space-y-0.5';
       const ROW_SEVERAL = 'px-1';
       const ITEM_HEAD = 'w-full min-h-11 text-left';
-      const ITEM_SOLO = 'px-3';
+      // AMENDED Phase 89.6-46 (ring-kebab-1): the solo item's focus-only corner, transcribed in lockstep.
+      const ITEM_SOLO = 'px-3 focus-visible:rounded-sm';
       const ITEM_SEVERAL = 'px-2 rounded-sm';
       // AMENDED Phase 88.9-23 (O-17): the gated item's look is muted ink, transcribed in lockstep.
       // AMENDED Phase 89.6-14: the ring tail re-transcribed after plan 89.6-13 from

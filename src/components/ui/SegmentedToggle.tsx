@@ -41,11 +41,17 @@ export interface SegmentedToggleProps<V extends string> {
 
 type SegmentPosition = 'only' | 'first' | 'middle' | 'last';
 
+/* DECISION Phase 89.6-46 (ring-segmented-1): G1 rounded-sm OVER a square ring on a segment's joined
+   (square) corners, only while that segment holds keyboard focus (focus-visible:rounded-r-sm, -l-sm,
+   rounded-sm by position) OVER a resting rounded-sm, which would notch the joints of the pill at rest;
+   the pill's own full ends are untouched — measured radius 0 (the joint corners), ring corner 4px,
+   clippedBy none, every census cell (D23, D23-loading and the calendar Month | List switch) (owner
+   pick O-1 B, 2026-11-22; rule 10). Changing this is a decision, not a cleanup. */
 const SEGMENT_POSITION: Record<SegmentPosition, string> = {
   only: 'rounded-full',
-  first: 'rounded-l-full',
-  middle: '-ml-px',
-  last: 'rounded-r-full -ml-px',
+  first: 'rounded-l-full focus-visible:rounded-r-sm',
+  middle: '-ml-px focus-visible:rounded-sm',
+  last: 'rounded-r-full -ml-px focus-visible:rounded-l-sm',
 };
 
 // MED-78 (88.9-RULINGS.md R-P3b, 2026-11-08): pressed = the toggle-on keys (globals.css), unpressed =

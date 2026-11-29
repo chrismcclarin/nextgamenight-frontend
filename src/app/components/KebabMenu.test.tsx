@@ -36,7 +36,7 @@ import { CONFIRM_DELAY_MS } from '@/components/ui/confirmDelay';
 import { SPINNER_DELAY_MS, SPINNER_MIN_MS } from '@/components/ui/useDelayedSpinner'; // AMENDED Phase 88.9-56 (R-C3b reach): the appear and hold budgets
 import { BUSY_HELD_CLASSES, BUSY_SPINNER_CLASSES } from '@/components/ui/Button';
 import KebabMenu from './KebabMenu';
-import { expectFocusRing, expectRingGround } from '@/test-utils/focusRingAssert';
+import { expectFocusRing, expectFocusRingInset, expectRingGround } from '@/test-utils/focusRingAssert';
 
 afterEach(() => {
   cleanup();
@@ -645,6 +645,23 @@ describe('R20 (88.9-52): the item band fills a one-item menu and is an inset rou
     expect(item).toHaveClass('bg-status-error-subtle');
     expect(list.className).toBe(listBefore);
     expect(geometry(item)).toEqual(itemBefore);
+  });
+
+  // 89.6-46 (ring-kebab-1): the census read the one-item menu's item (End check-in, O04) with a
+  // square ring in every cell. Its corner rounds only while it holds keyboard focus: R20 keeps the
+  // resting item square (the band takes the list's clipped corners), so the resting token stays out.
+  it('the one-item menu item draws its inset ring with a 4px corner while focused, and stays square at rest (89.6-46 ring pin)', () => {
+    render(
+      <KebabMenu
+        ariaLabel="Event actions"
+        items={[{ label: 'End check-in', onClick: vi.fn() }]}
+      />
+    );
+    const { list } = openMenu('Event actions');
+    const item = within(list).getByRole('button', { name: 'End check-in' });
+    expectFocusRingInset(tokens(item), 'the one-item menu item');
+    expect(tokens(item), 'the corner rounds while the item holds keyboard focus').toContain('focus-visible:rounded-sm');
+    expect(tokens(item), 'the resting item stays square (R20)').not.toContain('rounded-sm');
   });
 
   it('R20 several items: every item is the same inset rounded band, first, middle and last, armed or not', () => {

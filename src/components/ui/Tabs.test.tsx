@@ -136,6 +136,19 @@ describe('Tabs', () => {
     }
   });
 
+  // 89.6-46 (ring-tabs-1): the census read every trigger's inset ring with square corners (Profile
+  // availability, R16-availability and R16-specific). The corner rounds only while the trigger holds
+  // keyboard focus, so the 2px underline keeps square ends at rest.
+  it('each trigger draws its inset ring with a 4px corner while focused, and its resting underline stays square (89.6-46 ring pin)', () => {
+    renderTabs();
+    for (const trigger of screen.getAllByRole('tab')) {
+      const tokens = trigger.className.split(/\s+/);
+      expectFocusRingInset(tokens, 'a tab trigger');
+      expect(tokens, 'the corner rounds while the trigger holds keyboard focus').toContain('focus-visible:rounded-sm');
+      expect(tokens, 'the resting trigger stays square').not.toContain('rounded-sm');
+    }
+  });
+
   it('clears the 44px phone touch floor on every trigger', () => {
     renderTabs();
     for (const tab of screen.getAllByRole('tab')) {

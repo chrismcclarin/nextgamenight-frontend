@@ -864,7 +864,13 @@ export default function KebabMenu({
                      forbids the dim, and the wash this item carried was that test's blind spot (a
                      variant-prefixed utility). It also restyles the in-flight Cancelling… / Leaving…
                      items. Owner confirm from one picture (88.9-23 task 3). */
-                  className={`w-full min-h-11 text-left ${soloItem ? 'px-3' : 'px-2 rounded-sm'} py-2 text-sm active:opacity-75 transition-colors disabled:opacity-50 disabled:cursor-not-allowed aria-disabled:text-content-muted aria-disabled:cursor-not-allowed focus:outline-hidden focus-visible:focus-ring-inset ${
+                  /* DECISION Phase 89.6-46 (ring-kebab-1): G1 rounded-sm OVER a square ring on the one-item
+                     menu's item, only while it holds keyboard focus (focus-visible:rounded-sm) OVER a resting
+                     rounded-sm, which the R20 rule (the band takes the list's clipped corners, the item stays
+                     square) rules out at rest — measured radius 0, ring corner 0, clippedBy none, every census
+                     cell (O04, End check-in) (owner pick O-1 B, 2026-11-22; rule 10). Changing this is a
+                     decision, not a cleanup. */
+                  className={`w-full min-h-11 text-left ${soloItem ? 'px-3 focus-visible:rounded-sm' : 'px-2 rounded-sm'} py-2 text-sm active:opacity-75 transition-colors disabled:opacity-50 disabled:cursor-not-allowed aria-disabled:text-content-muted aria-disabled:cursor-not-allowed focus:outline-hidden focus-visible:focus-ring-inset ${
                     danger
                       ? `text-content-status-error ${isArmed ? 'bg-status-error-subtle font-semibold' : 'enabled-hover:bg-surface-ghost-hover'}`
                       : 'text-content-primary enabled-hover:bg-surface-ghost-hover'

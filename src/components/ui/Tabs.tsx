@@ -85,6 +85,8 @@ const TabsTrigger = React.forwardRef<
       // forced-colors mode needs (v4's `outline-none` removes it outright).
       // X54: inset, the KebabMenu item idiom inside a clipping box.
       'focus:outline-hidden focus-visible:focus-ring-inset',
+      // DECISION Phase 89.6-46 (ring-tabs-1): G1 rounded-sm OVER a square ring, only while the trigger holds keyboard focus (focus-visible:rounded-sm) OVER a resting rounded-sm, which would curve the ends of the 2px underline at rest — measured radius 0, ring corner 0, clippedBy none, every census cell (R16-availability, R16-specific) (owner pick O-1 B, 2026-11-22; rule 10). Changing this is a decision, not a cleanup.
+      'focus-visible:rounded-sm',
       'disabled:cursor-not-allowed disabled:opacity-50',
       className
     )}
