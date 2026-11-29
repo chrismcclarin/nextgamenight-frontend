@@ -38,7 +38,7 @@ import { BROWSE_GAMES, isSuggestionsRead } from './support/largeTextSurfaces/bro
 import { groupPage } from './support/largeTextSurfaces/dialogs';
 import { INVITE_LINK } from './support/largeTextSurfaces/friends';
 import { groupId } from './support/largeTextSurfaces/group';
-import { LINK_TOKEN } from './support/largeTextSurfaces/links';
+import { isMagicValidate, isRsvpRespond, LINK_TOKEN, RSVP_PATH, signedOut } from './support/largeTextSurfaces/links';
 import { openMembers, withLongMember } from './support/largeTextSurfaces/members';
 import { reachRecurring } from './support/largeTextSurfaces/profileA';
 import { QR_FIXTURE_URL } from './support/largeTextSurfaces/qr';
@@ -119,7 +119,9 @@ const writesRouted = new WeakMap<Page, Set<string>>();
  * Answer ONE write in the browser: a request whose URL passes matches and whose method is method is
  * fulfilled with status and json (a function is asked at the moment of the request); every other
  * request falls back to the routes registered before it (the guard among them). Registered once
- * per page and key: the reach runs again for the light pass.
+ * per page and key: the reach runs again for the light pass. Plan 89.6-49's link states also
+ * answer a READ with a failure status through it (a preview answered 410 or 500, the RSVP respond
+ * GET answered 410): answers always replies 200, and the mechanism is the same.
  */
 async function routeWrite(page: Page, matches: (url: URL) => boolean, method: string, status: number, json: unknown | (() => unknown)): Promise<void> {
   const key = `${method} ${matches.toString()}`;
@@ -237,6 +239,21 @@ async function localDateTime(page: Page, days: number): Promise<string> {
 }
 // The link pages' own writes, by path: src/lib/api.ts ("apiFetch('/invites/accept-by-token', {")
 const isInviteAccept = (url: URL): boolean => url.pathname.endsWith('/invites/accept-by-token');
+// src/lib/api.ts ("apiFetch('/events/join-game-by-token', {") and the take-over POST,
+// src/lib/api.ts ("apiFetch<AcceptOwnershipResult>('/groups/accept-ownership', {")
+const isJoinGame = (url: URL): boolean => url.pathname.endsWith('/events/join-game-by-token');
+const isTakeOver = (url: URL): boolean => url.pathname.endsWith('/groups/accept-ownership');
+// The two link previews a state answers with a failure status (links.ts answers them 200 by path).
+const isGameInvitePreview = (url: URL): boolean => url.pathname.includes('/events/invite-preview/');
+const isRestorePreview = (url: URL): boolean => url.pathname.includes('/groups/restore-preview/');
+/** A link page opened, signed out or not as the caller left the cookies; waits for one text in main. */
+async function openLink(page: Page, path: string, text: string): Promise<{ root: Locator }> {
+  await page.goto(path);
+  const root = page.locator('main');
+  await root.getByText(text, { exact: true }).first().waitFor({ state: 'visible', timeout: 15_000 });
+  await settleAnimations(root);
+  return { root };
+}
 // A synthetic pending member for Manage Members (a placeholder name, no address), in members.ts's row shape.
 const PENDING_MEMBER = { id: '89649000-0000-4000-8000-0000000000e1', user_id: 'auth0|e2e-census-pending', username: 'Census Pending Member', email: null, UserGroup: { role: 'pending' } };
 // A player count Browse games is answered empty for (S20); no staged game takes nine players.
@@ -891,6 +908,136 @@ const CENSUS_STATES: readonly CensusState[] = [
       return { root };
     },
   },
+
+  // ---- Plan 89.6-49 commit C: the link pages. Signed out (cookies cleared, as links.ts does),
+  // unless the page acts only for a signed-in visitor (CS2, CS3, S28, CL3, CL4 keep the cookies).
+  // Each writes its own reach: the borrowed reaches clear cookies and wait for the success heading,
+  // which these states never show. Every route is registered after the guard and before the
+  // navigation; the token is links.ts's placeholder. The root is the page's main. ----
+  // Row 4: the availability link whose validate POST fails (500), so the amber card offers Try again.
+  {
+    id: 'S25-availability-error',
+    surface: 'R03',
+    reach: async (page) => {
+      await routeWrite(page, isMagicValidate, 'POST', 500, { error: 'large-text census: the link check failed' });
+      await signedOut(page);
+      return openLink(page, `/availability-form/${LINK_TOKEN}`, 'Try again');
+    },
+  },
+  // Row 39: the game invite whose preview answers 410 (expired): src/app/invite/game/[token]/page.js ("if (err?.status === 410) {")
+  {
+    id: 'S26-game-expired',
+    surface: 'R10',
+    reach: async (page) => {
+      await routeWrite(page, isGameInvitePreview, 'GET', 410, { error: 'large-text census: expired' });
+      await signedOut(page);
+      return openLink(page, `/invite/game/${LINK_TOKEN}`, 'Go Home');
+    },
+  },
+  // Row 41: the game invite whose preview answers 500 (a transient failure), so it offers Retry.
+  {
+    id: 'S27-game-transient',
+    surface: 'R10',
+    reach: async (page) => {
+      await routeWrite(page, isGameInvitePreview, 'GET', 500, { error: 'large-text census: the preview failed' });
+      await signedOut(page);
+      return openLink(page, `/invite/game/${LINK_TOKEN}`, 'Retry');
+    },
+  },
+  // Row 38 (D62 ruling 3, signed in): the page posts the join on load; the POST is answered 200
+  // with success: src/app/invite/game/[token]/page.js ("} else if (result?.success) {")
+  // Go to event is never pressed.
+  {
+    id: 'CS2-game-joined',
+    surface: 'R10',
+    reach: async (page) => {
+      await routeWrite(page, isJoinGame, 'POST', 200, { success: true });
+      return openLink(page, `/invite/game/${LINK_TOKEN}`, 'Go to event');
+    },
+  },
+  // Row 40 (ruling 3, signed in): the join POST answered 401, so the page offers the sign-in round
+  // trip in place of Retry: src/app/invite/game/[token]/page.js ("const signIn = err?.status === 401;")
+  {
+    id: 'CS3-game-join-401',
+    surface: 'R10',
+    reach: async (page) => {
+      await routeWrite(page, isJoinGame, 'POST', 401, { code: 'unauthorized', message: 'large-text census: signed out' });
+      return openLink(page, `/invite/game/${LINK_TOKEN}`, 'Sign in to try again');
+    },
+  },
+  // Row 42 (signed in): the restore link's live offer, Take over this group (never pressed; the
+  // page sends nothing until it is pressed).
+  {
+    id: 'S28-restore-signed-in',
+    surface: 'R13',
+    reach: async (page) => openLink(page, `/restore/group/${LINK_TOKEN}`, 'Take over this group'),
+  },
+  // Row 44: the restore link already used by another member, signed out, so it offers sign-in:
+  // src/app/restore/group/[token]/page.tsx ("if (data.status === 'already_restored') {")
+  {
+    id: 'S29-restore-already',
+    surface: 'R13',
+    answers: (url) => (isRestorePreview(url) ? { status: 'already_restored', group_id: 'large-text-sweep-group', group_name: 'Census Restored Group' } : undefined),
+    reach: async (page) => {
+      await signedOut(page);
+      return openLink(page, `/restore/group/${LINK_TOKEN}`, 'Sign in to open it');
+    },
+  },
+  // Rows 45 and 47: the restore preview fails (500), so the page offers Try again and Go Home.
+  {
+    id: 'S30-restore-preview-error',
+    surface: 'R13',
+    reach: async (page) => {
+      await routeWrite(page, isRestorePreview, 'GET', 500, { error: 'large-text census: the preview failed' });
+      await signedOut(page);
+      return openLink(page, `/restore/group/${LINK_TOKEN}`, 'Try again');
+    },
+  },
+  // Row 43 (D62 ruling 4, last attempt, signed in): Take over pressed, its POST answered 409 with no
+  // group id, so no redirect is scheduled and a link is offered: src/app/restore/group/[token]/page.tsx ("setHandoff('link-only');")
+  // Success is NEVER answered: it schedules a redirect.
+  {
+    id: 'CL3-restore-409',
+    surface: 'R13',
+    reach: async (page) => {
+      await routeWrite(page, isTakeOver, 'POST', 409, { error: 'large-text census: already restored' });
+      await openLink(page, `/restore/group/${LINK_TOKEN}`, 'Take over this group');
+      await page.locator('main').getByRole('button', { name: 'Take over this group', exact: true }).click();
+      const root = page.locator('main');
+      await root.getByText('Open your groups', { exact: true }).first().waitFor({ state: 'visible', timeout: 15_000 });
+      await settleAnimations(root);
+      return { root };
+    },
+  },
+  // Row 46 (last attempt, signed in): Take over pressed, its POST answered 401, so the page offers
+  // signing in again: src/app/restore/group/[token]/page.tsx ("setRecovery('sign-in');")
+  {
+    id: 'CL4-restore-401',
+    surface: 'R13',
+    reach: async (page) => {
+      await routeWrite(page, isTakeOver, 'POST', 401, { code: 'unauthorized', message: 'large-text census: signed out' });
+      await openLink(page, `/restore/group/${LINK_TOKEN}`, 'Take over this group');
+      await page.locator('main').getByRole('button', { name: 'Take over this group', exact: true }).click();
+      const root = page.locator('main');
+      await root.getByText('Sign in to try again', { exact: true }).first().waitFor({ state: 'visible', timeout: 15_000 });
+      await settleAnimations(root);
+      return { root };
+    },
+  },
+  // Row 48: the RSVP link for a night that has passed. The respond GET (a GET that writes, answered
+  // in the browser) is answered with the backend's own status and body, 410 with event_passed and a
+  // placeholder group id (backend:Sonnet/routes/rsvp.js ("error: 'event_passed',")), so the page
+  // offers Go to Group: src/app/rsvp/[token]/page.js ("} else if (result.error === 'event_passed') {")
+  {
+    id: 'S31-rsvp-passed',
+    surface: 'R14',
+    reach: async (page) => {
+      await routeWrite(page, isRsvpRespond, 'GET', 410, { error: 'event_passed', event_name: 'Census Past Night', group_id: 'large-text-sweep-group' });
+      await signedOut(page);
+      return openLink(page, RSVP_PATH, 'Go to Group');
+    },
+  },
+
 ];
 
 /** Each state as a row of its own: the borrowed sweep row with the state's id, reach, cells, answers and targets. */

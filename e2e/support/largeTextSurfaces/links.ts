@@ -19,7 +19,7 @@ const reachNotFound: SurfaceRow['reach'] = async (page) => {
 // Link rows are swept SIGNED OUT, because a person opens these pages from a text or an email: each
 // reach clears the context's cookies (the sweep's journeys project carries the stored sign-in)
 // before it navigates.
-const signedOut = async (page: Page): Promise<void> => {
+export const signedOut = async (page: Page): Promise<void> => {
   await page.context().clearCookies();
 };
 
@@ -28,8 +28,8 @@ const signedOut = async (page: Page): Promise<void> => {
 // so it is a writing GET: answered in the browser here, never sent on. The ids are placeholders;
 // the answer is the backend's success body (backend:Sonnet/routes/rsvp.js ("success: true,")) with
 // the longest game name a link can carry.
-const RSVP_PATH = '/rsvp/large-text-sweep-token?e=large-text-sweep-event&u=large-text-sweep-user&s=yes';
-const isRsvpRespond = (url: URL): boolean => url.pathname.endsWith('/rsvp/respond');
+export const RSVP_PATH = '/rsvp/large-text-sweep-token?e=large-text-sweep-event&u=large-text-sweep-user&s=yes';
+export const isRsvpRespond = (url: URL): boolean => url.pathname.endsWith('/rsvp/respond');
 const rsvpAnswers: SurfaceRow['answers'] = (url) =>
   isRsvpRespond(url)
     ? {
@@ -200,7 +200,7 @@ const reachRestore: SurfaceRow['reach'] = async (page) => {
 // and the 30-letter word as the game. Since R14 (FE a58361b) a real link with no game reads "the
 // upcoming session"; the name is answered here so the longest text is read.
 // The existing-response read is answered with null (no earlier answer).
-const isMagicValidate = (url: URL): boolean => url.pathname.endsWith('/magic-auth/validate');
+export const isMagicValidate = (url: URL): boolean => url.pathname.endsWith('/magic-auth/validate');
 const routedValidate = new WeakSet<Page>();
 const routeMagicValidate = async (page: Page): Promise<void> => {
   if (routedValidate.has(page)) return;
