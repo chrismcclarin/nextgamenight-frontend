@@ -740,10 +740,14 @@ export default function ResponseDashboard({
           negative-margin floor, DECISION Phase 88.6.1-11 (floor) below). REJECTED — the plain
           minimum height alone (the card grows by 24px, a look change in a non-look phase).
           Pinned by `controlSizeFloor.test.tsx` subject `responseDashboardRefresh`. Changing the
-          margins is a decision, not a cleanup. */}
+          margins is a decision, not a cleanup.
+          DECISION Phase 89.6-46 (ring-dashboard-1): G1 rounded-sm and G2 side room paid back by a negative margin (px-1
+          -mx-1, horizontal only; the vertical margins above are untouched) OVER a square ring tight on the icon and the word
+          — measured radius 0 and ink to ring L2 R2 on R08 in every census cell (owner pick O-1 B, 2026-11-22; rule 10).
+          Changing this is a decision, not a cleanup. */}
       <button
         onClick={handleRefresh}
-        className="mt-1 -mb-3 min-h-11 text-sm text-content-muted hover:text-content-secondary active:opacity-75 inline-flex items-center gap-1 focus:outline-hidden focus-visible:focus-ring"
+        className="mt-1 -mb-3 min-h-11 text-sm text-content-muted hover:text-content-secondary active:opacity-75 inline-flex items-center gap-1 focus:outline-hidden focus-visible:focus-ring rounded-sm px-1 -mx-1"
       >
         <RefreshSpinIcon refreshing={refreshing} />
         Refresh
